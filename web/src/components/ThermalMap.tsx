@@ -1,0 +1,214 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Map, { useControl, type MapRef } from "react-map-gl/maplibre";
+import { MapboxOverlay, type MapboxOverlayProps } from "@deck.gl/mapbox";
+import { BitmapLayer } from "@deck.gl/layers";
+import { H3HexagonLayer } from "@deck.gl/geo-layers";
+import type { PickingInfo } from "@deck.gl/core";
+import type { StyleSpecification, Map as MapLibreMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { cellToLatLng } from "h3-js";
+import { hexValue, plantColor, thermalColor, type Hex, type ThermalData } from "@/lib/thermal";
+
+const STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const CITY_CENTER: [number, number] = [-65.2045, -26.8305]; // Plaza Independencia
+const INTRO_MS = 3600;
+
+export type ViewMode = "hex" | "plant" | "satellite";
+
+export type HoverInfo = { hex: Hex; x: number; y: number } | null;
+
+type Props = {
+  data: ThermalData;
+  mode: ViewMode;
+  highlight: Set<string> | null;
+  year: number | null; // índice en meta.years; null = veranos recientes
+  focus: { lon: number; lat: number; key: number } | null;
+  onHover: (info: HoverInfo) => void;
+  onPickBarrio: (id: number | null) => void;
+  onIntroDone: () => void;
+};
+
+function DeckOverlay(props: MapboxOverlayProps) {
+  const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay({ ...props, interleaved: true }));
+  overlay.setProps(props);
+  return null;
+}
+
+/** Tiñe el mapa base gris de CARTO hacia el violeta de la noche infrarroja. */
+function tintBasemap(map: MapLibreMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    const id = layer.id;
+    if (layer.type === "background") map.setPaintProperty(id, "background-color", "#140b33");
+    else if (layer.type === "fill") {
+      const color = /water/.test(id) ? "#0c0726" : /park|landuse|landcover|wood|grass/.test(id) ? "#1a1040" : "#1d1245";
+      map.setPaintProperty(id, "fill-color", color);
+    } else if (layer.type === "line") {
+      if (/water|river/.test(id)) map.setPaintProperty(id, "line-color", "#0c0726");
+      else if (/boundary/.test(id)) map.setPaintProperty(id, "line-color", "#3a2a6b");
+      else map.setPaintProperty(id, "line-color", "#2c1f5c");
+    } else if (layer.type === "symbol") {
+      map.setPaintProperty(id, "text-color", "#c9bfe0");
+      map.setPaintProperty(id, "text-halo-color", "#140b33");
+    }
+  }
+}
+
+const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+
+export default function ThermalMap({ data, mode, highlight, year, focus, onHover, onPickBarrio, onIntroDone }: Props) {
+  const mapRef = useRef<MapRef>(null);
+  const [labelLayerId, setLabelLayerId] = useState<string | undefined>();
+  const [ready, setReady] = useState(false);
+  const [progress, setProgress] = useState(0); // 0 a 1, animación de entrada
+  const { meta } = data;
+  // hexes.json ya trae solo la mancha urbana; el resto del territorio se ve en la imagen satelital
+  const hexes = data.hexes;
+
+  const reducedMotion = useMemo(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+
+  // Distancia normalizada de cada hexágono al centro, para que la ciudad "levante temperatura" de adentro hacia afuera
+  const radial = useMemo(() => {
+    const d = hexes.map((h) => {
+      const [lat, lon] = cellToLatLng(h.h);
+      return Math.hypot((lon - CITY_CENTER[0]) * 0.89, lat - CITY_CENTER[1]);
+    });
+    const max = Math.max(...d);
+    return new globalThis.Map(hexes.map((h, i) => [h.h, d[i] / max]));
+  }, [hexes]);
+
+  const handleLoad = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    tintBasemap(map);
+    const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol");
+    setLabelLayerId(firstSymbol?.id);
+    setReady(true);
+
+    // En pantallas angostas se aleja la cámara para que entre toda la mancha urbana
+    const narrow = window.innerWidth < 640;
+    const target = { pitch: narrow ? 45 : 52, bearing: -16, zoom: narrow ? 10.6 : 11.7 };
+    if (reducedMotion) {
+      map.jumpTo(target);
+      setProgress(1);
+      onIntroDone();
+      return;
+    }
+    map.easeTo({ ...target, duration: INTRO_MS, easing: (x) => x * x * (3 - 2 * x) });
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / INTRO_MS);
+      setProgress(p);
+      if (p < 1) frame = requestAnimationFrame(tick);
+      else onIntroDone();
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [reducedMotion, onIntroDone]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const narrow = window.innerWidth < 640;
+    mapRef.current?.flyTo({
+      center: [focus.lon, focus.lat],
+      zoom: narrow ? 12.8 : 13.3,
+      pitch: 52,
+      // En mobile la ficha ocupa la mitad de abajo: centrar el barrio en la mitad de arriba
+      padding: narrow ? { top: 0, bottom: window.innerHeight * 0.5, left: 0, right: 0 } : undefined,
+      bearing: -16,
+      duration: reducedMotion ? 0 : 2200,
+      essential: true,
+    });
+  }, [focus, reducedMotion]);
+
+  // Precarga de las imágenes por año para que la línea de tiempo no parpadee
+  useEffect(() => {
+    if (progress < 1) return;
+    for (const y of meta.years) new Image().src = `/data/lst_${y}.webp`;
+  }, [progress, meta.years]);
+
+  // Fase 1 (0-35%): aparece la imagen satelital. Fase 2 (25-100%): suben los hexágonos.
+  const rasterIn = easeOutCubic(Math.min(1, progress / 0.35));
+  const risePhase = Math.max(0, (progress - 0.25) / 0.75);
+
+  const layers = useMemo(() => {
+    if (!ready) return [];
+    const showHex = mode !== "satellite";
+    const plant = mode === "plant";
+    const introOver = progress >= 1;
+    const value = (d: Hex) => hexValue(d, year, meta);
+    const dim = ([r, g, b]: [number, number, number]): [number, number, number, number] => {
+      // Opaco a propósito: la transparencia en 3D deja ver las columnas de atrás
+      const k = 0.78;
+      return [r + (36 - r) * k, g + (22 - g) * k, b + (78 - b) * k, 255];
+    };
+    return [
+      new BitmapLayer({
+        id: "lst-raster",
+        image: year === null ? "/data/lst_actual.webp" : `/data/lst_${meta.years[year]}.webp`,
+        bounds: meta.bounds,
+        opacity: rasterIn * (plant ? 0.18 : showHex ? 0.55 : 0.88),
+        beforeId: labelLayerId,
+        parameters: { depthWriteEnabled: false },
+        textureParameters: { minFilter: "linear", magFilter: "linear" },
+      }),
+      new H3HexagonLayer<Hex>({
+        id: "hexes",
+        data: hexes,
+        visible: showHex,
+        getHexagon: (d) => d.h,
+        extruded: true,
+        coverage: 0.86,
+        elevationScale: 1,
+        getElevation: (d) => {
+          const local = Math.min(1, Math.max(0, (risePhase - (radial.get(d.h) ?? 0) * 0.55) / 0.45));
+          const h = plant ? (d.p ?? 0) * 6 : Math.max(0, value(d) - 30) * 42;
+          return h * easeOutCubic(local);
+        },
+        getFillColor: (d) => {
+          const rgb = plant ? plantColor(d.p ?? 0) : thermalColor(value(d), meta);
+          return !highlight || highlight.has(d.h) ? [...rgb, 255] : dim(rgb);
+        },
+        material: { ambient: 0.55, diffuse: 0.55, shininess: 12, specularColor: [255, 220, 200] },
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [252, 225, 90, 255],
+        // MapboxOverlay lee beforeId de cualquier capa, pero el tipo de CompositeLayer no lo declara
+        ...({ beforeId: labelLayerId } as object),
+        updateTriggers: {
+          getElevation: [risePhase, plant, year],
+          getFillColor: [highlight, plant, year],
+        },
+        // Durante la entrada la altura se recalcula cuadro a cuadro; después se anima cada cambio
+        transitions: introOver ? { getElevation: 650, getFillColor: 450 } : { getFillColor: 400 },
+      }),
+    ];
+  }, [ready, mode, meta, hexes, rasterIn, risePhase, radial, highlight, labelLayerId, year, progress]);
+
+  return (
+    <Map
+      ref={mapRef}
+      initialViewState={{ longitude: CITY_CENTER[0] - 0.03, latitude: CITY_CENTER[1] + 0.005, zoom: 11.1, pitch: 0, bearing: 0 }}
+      mapStyle={STYLE_URL as unknown as StyleSpecification}
+      onLoad={handleLoad}
+      // Los tipos de react-map-gl 8 no coinciden con LngLatBoundsLike de maplibre-gl 6; el valor es válido en runtime
+      maxBounds={[meta.bounds[0] - 0.25, meta.bounds[1] - 0.2, meta.bounds[2] + 0.25, meta.bounds[3] + 0.2] as never}
+      minZoom={10}
+      maxPitch={70}
+      attributionControl={{ compact: true }}
+      style={{ position: "absolute", inset: 0 }}
+    >
+      <DeckOverlay
+        layers={layers}
+        onHover={(info: PickingInfo<Hex>) => onHover(info.object ? { hex: info.object, x: info.x, y: info.y } : null)}
+        onClick={(info: PickingInfo<Hex>) => onPickBarrio(info.object?.b ?? null)}
+        getCursor={({ isHovering }) => (isHovering ? "pointer" : "grab")}
+      />
+    </Map>
+  );
+}

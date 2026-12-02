@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-night: #140b33; /* noche infrarroja, el extremo frío de la paleta */
+  --color-panel: #231648; /* violeta frío */
+  --color-line: #3a2c66;
+  --color-ash: #eee8f6; /* ceniza */
+  --color-mist: #a89cc4; /* lila apagado */
+  --color-heat: #fce15a; /* amarillo de máxima */
+  --font-sans: var(--font-public-sans);
+  --font-display: var(--font-big-shoulders);
+}
+
+html,
+body {
+  background: var(--color-night);
+  color: var(--color-ash);
+}
+
+body {
+  font-family: var(--font-public-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-heat);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-heat);
+  color: var(--color-night);
+}
+
+/* Controles de MapLibre en clave nocturna */
+.maplibregl-ctrl-attrib {
+  background: rgb(20 11 51 / 0.7) !important;
+  color: var(--color-mist);
+  font-size: 11px;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--color-mist) !important;
+}
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1) opacity(0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Línea de tiempo */
+.timeline {
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: var(--color-heat);
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.timeline::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+.timeline::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+.timeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border-radius: 9999px;
+  background: var(--color-heat);
+  border: 2px solid var(--color-night);
+}
+.timeline::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color-heat);
+  border: 2px solid var(--color-night);
+}

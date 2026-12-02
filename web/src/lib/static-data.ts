@@ -1,0 +1,25 @@
+import "server-only";
+// Datos importados en tiempo de build para renderizar en el servidor (SEO y página "Cómo se hizo").
+// El mapa interactivo sigue cargando sus datos en el cliente desde /data.
+import barriosJson from "../../public/data/barrios.json";
+import metaJson from "../../public/data/meta.json";
+import type { Barrio, Intro, Meta } from "./thermal";
+
+export const meta = metaJson as unknown as Meta & {
+  scenes: Record<string, number>;
+  acquisitionLocalTime: string;
+};
+
+export const barrios = barriosJson as unknown as Barrio[];
+
+const ranked = barrios.filter((b) => b.kind === "barrio" && b.hx >= 3).sort((a, b) => b.t - a.t);
+
+export const intro: Intro = {
+  hot: { name: ranked[0].name, t: ranked[0].t },
+  cool: { name: ranked[ranked.length - 1].name, t: ranked[ranked.length - 1].t },
+  years: meta.years.length,
+};
+
+export const hottest = ranked.slice(0, 8);
+export const coolest = ranked.slice(-8).reverse();
+export const totalScenes = Object.values(meta.scenes).reduce((a, b) => a + b, 0);

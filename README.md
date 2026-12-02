@@ -1,0 +1,62 @@
+# Termómetro Urbano Tucumán
+
+Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de cada barrio en verano, medido con 13 veranos de imágenes satelitales Landsat (2014-2026).
+
+**[Ver el mapa](https://termometro-urbano.vercel.app)** · [Cómo se hizo](https://termometro-urbano.vercel.app/como-se-hizo)
+
+## Qué se puede hacer
+
+- Buscar un barrio o localidad y ver su temperatura de superficie, su vegetación y cómo cambió año a año.
+- Recorrer los veranos con la línea de tiempo y comparar dos años lado a lado.
+- Ver **dónde plantar**: los barrios donde más falta hace arbolado (mucho calor y poca vegetación).
+- Consultar el pronóstico de hoy con el nivel de riesgo por calor.
+
+## Cómo funciona
+
+El proyecto tiene dos partes:
+
+| Carpeta | Qué hace | Tecnología |
+| --- | --- | --- |
+| `pipeline/` | Descarga las escenas Landsat de cada verano, enmascara nubes, calcula la mediana por píxel y la agrega en hexágonos H3. Genera los archivos de `web/public/data`. | Python, rasterio, pystac-client, Microsoft Planetary Computer, h3 |
+| `web/` | El mapa interactivo en 3D y la página de metodología. | Next.js 16, React 19, MapLibre, deck.gl, Tailwind CSS |
+
+La metodología completa (fuentes, ajuste climático entre años, criterio de zona urbana, limitaciones) está en la página [Cómo se hizo](https://termometro-urbano.vercel.app/como-se-hizo).
+
+## Correrlo localmente
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Los datos ya procesados están en `web/public/data`, así que no hace falta correr el pipeline para usar el mapa.
+
+Para regenerar los datos:
+
+```bash
+cd pipeline
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt   # en Linux/macOS: .venv/bin/pip
+.venv/Scripts/python -u build.py
+```
+
+La primera corrida descarga cerca de 200 escenas y puede tardar bastante. Los resultados intermedios quedan en `pipeline/cache`.
+
+## Variables de entorno
+
+| Variable | Uso |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | URL pública del sitio, para la URL canónica, el sitemap y las imágenes para redes. Por defecto `https://termometro-urbano.vercel.app`. |
+
+## Fuentes de datos
+
+- Landsat 8 y 9, Collection 2 Level-2 (USGS, dominio público), vía Microsoft Planetary Computer.
+- ESA WorldCover 2021 (CC BY 4.0).
+- OpenStreetMap, nombres de barrios y localidades (ODbL).
+- Open-Meteo, pronóstico (CC BY 4.0).
+- Mapa base de CARTO.
+
+## Autor
+
+Hecho por [Carlos Spagnolo](https://carlos-spagnolo.vercel.app/).

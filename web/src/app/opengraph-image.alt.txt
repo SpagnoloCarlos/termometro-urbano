@@ -1,0 +1,1 @@
+Mapa 3D del Gran Tucumán con hexágonos coloreados según la temperatura del suelo en verano: el Centro llega a 48 °C y Barrio Las Marías a 33.

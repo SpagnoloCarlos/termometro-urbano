@@ -1,0 +1,8 @@
+pipeline/.venv/
+pipeline/cache/
+pipeline/build.log
+__pycache__/
+node_modules/
+.next/
+.vercel/
+.env*

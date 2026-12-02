@@ -1,0 +1,135 @@
+// Tipos y utilidades compartidas para los datos generados por pipeline/build.py
+
+export type Hex = {
+  h: string; // índice H3 (solo hexágonos de la mancha urbana)
+  t: number; // temperatura de superficie, promedio veranos recientes (°C)
+  y: (number | null)[]; // temperatura por verano, alineada con meta.years
+  p: number | null; // prioridad de arbolado 0-100
+  b: number | null; // id del barrio más cercano
+};
+
+export type Barrio = {
+  id: number;
+  name: string;
+  kind: "barrio" | "localidad";
+  r?: number; // radio en anillos H3 (solo localidades)
+  lat: number;
+  lon: number;
+  town: string | null;
+  t: number;
+  a: number;
+  n: number | null;
+  tr: number | null;
+  p: number | null;
+  y: (number | null)[];
+  hx: number; // hexágonos analizados (~0,1 km² cada uno)
+  rank?: number; // puesto por calor entre barrios (las localidades no compiten)
+};
+
+export type Meta = {
+  bounds: [number, number, number, number];
+  years: number[];
+  recent: number[];
+  lstRange: [number, number];
+  palette: [number, [number, number, number]][];
+  h3Res: number;
+  cityMedian: Record<string, number>;
+  recentMedian: number;
+  barrioCount: number;
+  source: string;
+};
+
+/** Resumen calculado en el servidor para el texto de portada (SEO). */
+export type Intro = {
+  hot: { name: string; t: number };
+  cool: { name: string; t: number };
+  years: number;
+};
+
+export type ThermalData = {
+  meta: Meta;
+  hexes: Hex[];
+  barrios: Barrio[];
+  barrioById: Map<number, Barrio>;
+};
+
+export async function loadThermalData(): Promise<ThermalData> {
+  const [meta, hexes, barrios] = await Promise.all([
+    fetch("/data/meta.json").then((r) => r.json() as Promise<Meta>),
+    fetch("/data/hexes.json").then((r) => r.json() as Promise<Hex[]>),
+    fetch("/data/barrios.json").then((r) => r.json() as Promise<Barrio[]>),
+  ]);
+  return { meta, hexes, barrios, barrioById: new Map(barrios.map((b) => [b.id, b])) };
+}
+
+/** Color de la paleta térmica para una temperatura dada. */
+export function thermalColor(t: number, meta: Meta): [number, number, number] {
+  const [lo, hi] = meta.lstRange;
+  const x = Math.min(1, Math.max(0, (t - lo) / (hi - lo)));
+  const stops = meta.palette;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [p0, c0] = stops[i];
+    const [p1, c1] = stops[i + 1];
+    if (x <= p1) {
+      const f = (x - p0) / (p1 - p0);
+      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * f)) as [number, number, number];
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+
+export function cssGradient(meta: Meta, direction = "to top"): string {
+  return stopsGradient(meta.palette, direction);
+}
+
+export function normalize(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/^barrio\s+/, "")
+    .trim();
+}
+
+export const fmt = (n: number, digits = 1) =>
+  n.toLocaleString("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+export const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n), digits)}`;
+
+/**
+ * Temperatura de un hexágono para un verano dado (índice en meta.years), ajustada por el clima
+ * de ese verano igual que las imágenes por año. Con yearIdx null devuelve el promedio reciente.
+ */
+export function hexValue(h: Hex, yearIdx: number | null, meta: Meta): number {
+  if (yearIdx === null) return h.t;
+  const v = h.y[yearIdx];
+  if (v === null || v === undefined) return h.t;
+  return v - meta.cityMedian[String(meta.years[yearIdx])] + meta.recentMedian;
+}
+
+/** Escala de prioridad de arbolado: del violeta de fondo a un verde follaje. */
+export const PLANT_STOPS: [number, [number, number, number]][] = [
+  [0, [44, 30, 92]],
+  [0.45, [38, 96, 88]],
+  [0.75, [74, 170, 98]],
+  [1, [196, 240, 120]],
+];
+
+export function plantColor(p: number): [number, number, number] {
+  const x = Math.min(1, Math.max(0, p / 100));
+  for (let i = 0; i < PLANT_STOPS.length - 1; i++) {
+    const [p0, c0] = PLANT_STOPS[i];
+    const [p1, c1] = PLANT_STOPS[i + 1];
+    if (x <= p1) {
+      const f = (x - p0) / (p1 - p0);
+      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * f)) as [number, number, number];
+    }
+  }
+  return PLANT_STOPS[PLANT_STOPS.length - 1][1];
+}
+
+export function stopsGradient(stops: [number, [number, number, number]][], direction = "to top"): string {
+  return `linear-gradient(${direction}, ${stops.map(([p, c]) => `rgb(${c.join(" ")}) ${Math.round(p * 100)}%`).join(", ")})`;
+}
+
+export const HEX_KM2 = 0.105; // superficie de un hexágono H3 resolución 9

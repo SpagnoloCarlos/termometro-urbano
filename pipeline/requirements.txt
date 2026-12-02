@@ -1,0 +1,9 @@
+numpy
+rasterio
+pystac-client
+planetary-computer
+shapely
+pyproj
+h3>=4
+requests
+pillow
