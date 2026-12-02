@@ -1,6 +1,6 @@
 // Datos del sitio usados en metadatos, sitemap y datos estructurados.
 // Definí NEXT_PUBLIC_SITE_URL en Vercel si el dominio final es otro.
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://termometro-urbano-eight.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://termometro-tucuman.vercel.app").replace(/\/$/, "");
 
 export const SITE_NAME = "Termómetro Urbano Tucumán";
 
