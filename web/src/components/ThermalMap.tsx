@@ -118,8 +118,9 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
       center: [focus.lon, focus.lat],
       zoom: narrow ? 12.8 : 13.3,
       pitch: 52,
-      // En mobile la ficha ocupa la mitad de abajo: centrar el barrio en la mitad de arriba
-      padding: narrow ? { top: 0, bottom: window.innerHeight * 0.5, left: 0, right: 0 } : undefined,
+      // En mobile la ficha ocupa la mitad de abajo: centrar el barrio en la mitad de arriba.
+      // Siempre un objeto completo: MapLibre lee padding.top aunque el valor sea undefined.
+      padding: { top: 0, bottom: narrow ? window.innerHeight * 0.5 : 0, left: 0, right: 0 },
       bearing: -16,
       duration: reducedMotion ? 0 : 2200,
       essential: true,
