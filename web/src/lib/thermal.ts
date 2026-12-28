@@ -195,4 +195,17 @@ export function versusCity(b: Barrio) {
   return `${fmt(Math.abs(b.a))} °C ${b.a > 0 ? "más caliente" : "más fresco"} que lo típico en la ciudad`;
 }
 
+/** Diferencia entre dos barrios, en una frase. Menos de medio grado no es significativo. */
+export function compareTemperature(a: Pick<Barrio, "name" | "t">, b: Pick<Barrio, "name" | "t">) {
+  const d = a.t - b.t;
+  if (Math.abs(d) < 0.5) return `${a.name} y ${b.name} tienen casi la misma temperatura`;
+  const [hot, cool] = d > 0 ? [a, b] : [b, a];
+  return `${hot.name} es ${fmt(Math.abs(d))} °C más caliente que ${cool.name}`;
+}
+
+export function comparePath(a?: string, b?: string) {
+  const query = new URLSearchParams({ ...(a && { a }), ...(b && { b }) }).toString();
+  return query ? `/comparar?${query}` : "/comparar";
+}
+
 export const HEX_KM2 = 0.105; // superficie de un hexágono H3 resolución 9

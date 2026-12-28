@@ -6,7 +6,7 @@ import History from "@/components/History";
 import JsonLd from "@/components/JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { barrioBySlug, barrios, green, meta, neighbors } from "@/lib/static-data";
-import { cssGradient, fmt, greenLabel, HEX_KM2, nearbyGreen, signed, versusCity, type Barrio } from "@/lib/thermal";
+import { comparePath, cssGradient, fmt, greenLabel, HEX_KM2, nearbyGreen, signed, versusCity, type Barrio } from "@/lib/thermal";
 
 const recentLabel = `${meta.recent[0]} a ${meta.recent[meta.recent.length - 1]}`;
 
@@ -92,12 +92,20 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
         <p className="mt-4 text-lg leading-relaxed text-ash/90">
           Es la temperatura que alcanza el suelo en una mañana despejada de verano: {versusCity(barrio)}.
         </p>
-        <Link
-          href={`/?barrio=${barrio.slug}`}
-          className="mt-5 inline-block rounded-full bg-ash px-5 py-2.5 font-medium text-night transition-colors hover:bg-heat"
-        >
-          Ver en el mapa
-        </Link>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            href={`/?barrio=${barrio.slug}`}
+            className="rounded-full bg-ash px-5 py-2.5 font-medium text-night transition-colors hover:bg-heat"
+          >
+            Ver en el mapa
+          </Link>
+          <Link
+            href={comparePath(barrio.slug)}
+            className="rounded-full border border-line px-5 py-2.5 font-medium transition-colors hover:border-heat"
+          >
+            Comparar con otro barrio
+          </Link>
+        </div>
 
         <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-6 sm:grid-cols-4">
           {barrio.rank && <Stat label="Puesto por calor" value={String(barrio.rank)} unit={`de ${meta.rankedCount}`} />}

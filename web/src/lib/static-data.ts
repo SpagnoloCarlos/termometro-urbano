@@ -4,6 +4,7 @@ import "server-only";
 import barriosJson from "../../public/data/barrios.json";
 import metaJson from "../../public/data/meta.json";
 import greenJson from "../../public/data/verdes.json";
+import barrioRedirects from "./barrio-redirects.json";
 import type { Barrio, GreenData, Intro, Meta } from "./thermal";
 
 export const meta = metaJson as unknown as Meta & {
@@ -27,6 +28,12 @@ export const hottest = ranked.slice(0, 8);
 export const coolest = ranked.slice(-8).reverse();
 const bySlug = new Map(barrios.map((b) => [b.slug, b]));
 export const barrioBySlug = (slug: string) => bySlug.get(slug);
+
+/** Barrio pedido por un parámetro de la URL, siguiendo los slugs que cambiaron. */
+export function barrioByParam(value: string | string[] | undefined) {
+  if (typeof value !== "string") return undefined;
+  return barrioBySlug((barrioRedirects as Record<string, string>)[value] ?? value);
+}
 
 /** Barrios más cercanos, en línea recta entre sus centros. */
 export function neighbors(barrio: Barrio, count: number): Barrio[] {
