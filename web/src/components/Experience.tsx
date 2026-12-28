@@ -100,7 +100,7 @@ export default function Experience({ intro }: { intro: Intro }) {
   }, [barrio, data]);
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-night text-ash">
+    <main id="mapa" className="relative h-dvh w-full overflow-hidden bg-night text-ash">
       {data && (
         <ThermalMap
           data={data}
@@ -122,8 +122,10 @@ export default function Experience({ intro }: { intro: Intro }) {
 
       <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-3 p-3 sm:gap-4 sm:p-6">
         <div className="pointer-events-auto">
-          <h1 className="font-display text-2xl font-bold leading-none tracking-wide sm:text-3xl">Termómetro Urbano</h1>
-          <p className="mt-1 text-sm text-mist">Gran San Miguel de Tucumán</p>
+          <h1>
+            <span className="block font-display text-2xl font-bold leading-none tracking-wide sm:text-3xl">Termómetro Urbano</span>{" "}
+            <span className="mt-1 block text-sm text-mist">Mapa de calor del Gran San Miguel de Tucumán</span>
+          </h1>
           <HeatToday />
         </div>
         {data && (
@@ -201,6 +203,10 @@ export default function Experience({ intro }: { intro: Intro }) {
                     <Link href="/barrios" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
                       Ranking de barrios
                     </Link>
+                    {" · "}
+                    <a href="#sobre-el-mapa" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
+                      Más datos
+                    </a>
                   </p>
                 </div>
               )

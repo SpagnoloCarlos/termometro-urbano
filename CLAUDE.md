@@ -47,6 +47,7 @@ En `web/next.config.ts`:
 
 - `reactStrictMode: false` es intencional: deck.gl intercalado con MapLibre no tolera el doble montaje ("WebGL context already attached").
 - `cacheComponents` y `partialPrefetching` están activos.
+- `htmlLimitedBots: /.*/` es intencional: sin eso, el título y la URL canónica de `/comparar` llegan en el `<body>` y Google no los toma.
 - Tailwind 4 se integra con un loader de Turbopack, no con PostCSS. Los tokens de diseño están en `@theme` dentro de `globals.css`.
 - `/data/*` se sirve con caché de un día en el navegador y una semana en la CDN. Armar esas URLs siempre con `dataUrl()`: agrega una huella del contenido, calculada al iniciar `dev` o `build`, para no mezclar código nuevo con datos viejos.
 
@@ -85,6 +86,8 @@ El barrio, el verano y la vista se reflejan en la URL (`/?barrio=centro&verano=2
 Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desmontarla: el estado se conserva y los efectos corren de nuevo al volver. deck.gl no sobrevive a eso, por lo que `Experience` descarta `data` al ocultarse para que el mapa se monte desde cero.
 
 `/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Cada barrio tiene su imagen para redes (`opengraph-image.tsx`, con las tipografías de `web/assets/fonts`). Las demás páginas que definan su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
+
+La portada tiene, debajo del mapa, contenido prerenderizado para buscadores (`AboutMap`). Los títulos de barrios y comparaciones usan `title.absolute` (sin el nombre del sitio) para no pasar de unos 60 caracteres; un test de navegador controla título, descripción y canónica de todo el sitemap. La fecha del sitemap es `meta.updated`, que escribe el pipeline.
 
 `/comparar?a=<slug>&b=<slug>` se arma en el servidor en cada visita (es la única ruta que lee `searchParams`), para que el título de la vista previa lleve los dos barrios. Armar esas URLs con `comparePath()`; los slugs viejos se resuelven con `barrioByParam()`.
 

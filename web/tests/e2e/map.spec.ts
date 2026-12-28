@@ -123,6 +123,27 @@ test("un barrio unido con otro redirige a su página actual", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vial I");
 });
 
+test("las páginas del sitemap tienen sus datos para buscadores en el head", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const paths = [...sitemap.matchAll(/<loc>([^<]*)/g)].map(([, url]) => new URL(url).pathname);
+  expect(paths.length).toBeGreaterThan(150);
+  expect(sitemap.match(/<lastmod>/g)).toHaveLength(paths.length);
+  const titles = new Set<string>();
+  for (const path of [...paths, "/comparar?a=centro&b=yerba-buena"]) {
+    const html = await (await request.get(path)).text();
+    const head = html.slice(0, html.indexOf("</head>"));
+    const title = head.match(/<title>([^<]*)/)?.[1] ?? "";
+    const description = head.match(/<meta name="description" content="([^"]*)/)?.[1] ?? "";
+    expect(title, path).toMatch(/\S/);
+    expect(title.length, `${path}: ${title}`).toBeLessThanOrEqual(75);
+    expect(description, path).toMatch(/\S/);
+    expect(description.length, `${path}: ${description}`).toBeLessThanOrEqual(180);
+    expect(head, path).toContain('rel="canonical"');
+    titles.add(title);
+  }
+  expect(titles.size).toBe(paths.length + 1);
+});
+
 test("cada barrio tiene su imagen para redes", async ({ page, request }) => {
   await page.goto("/barrio/centro");
   const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);

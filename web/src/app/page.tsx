@@ -1,11 +1,23 @@
+import AboutMap from "@/components/AboutMap";
 import Experience from "@/components/Experience";
 import JsonLd from "@/components/JsonLd";
-import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_SHORT_NAME, SITE_URL } from "@/lib/site";
 import { intro } from "@/lib/static-data";
 
 export default function Home() {
   return (
     <>
+      {/* El nombre que Google muestra arriba del resultado */}
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: SITE_NAME,
+          alternateName: SITE_SHORT_NAME,
+          url: `${SITE_URL}/`,
+          inLanguage: "es-AR",
+        }}
+      />
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -23,6 +35,7 @@ export default function Home() {
         }}
       />
       <Experience intro={intro} />
+      <AboutMap />
     </>
   );
 }

@@ -4,9 +4,13 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://termometro
 
 export const SITE_NAME = "Termómetro Urbano Tucumán";
 
+export const SITE_SHORT_NAME = "Termómetro Urbano";
+
+export const SITE_TITLE = `Mapa de calor de Tucumán por barrio | ${SITE_SHORT_NAME}`;
+
 export const SITE_DESCRIPTION =
-  "Mapa térmico del Gran San Miguel de Tucumán hecho con 13 veranos de imágenes satelitales Landsat. " +
-  "Buscá tu barrio, mirá cuánto calor acumula, cómo cambió desde 2014 y dónde conviene plantar árboles.";
+  "Mapa de calor del Gran San Miguel de Tucumán con 13 veranos de imágenes satelitales. " +
+  "Buscá tu barrio, mirá cuánto calor acumula y dónde conviene plantar.";
 
 // Las páginas que definen su propio openGraph no heredan la imagen de app/opengraph-image.jpg
 export const SOCIAL_IMAGE = {

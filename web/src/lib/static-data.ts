@@ -26,6 +26,14 @@ export const intro: Intro = {
 
 export const hottest = ranked.slice(0, 8);
 export const coolest = ranked.slice(-8).reverse();
+
+const averageTemp = (list: Barrio[]) => list.reduce((sum, b) => sum + b.t, 0) / list.length;
+/** Temperatura promedio de los barrios del ranking con mucha vegetación y con poca o muy poca (ver greenLabel). */
+export const byVegetation = {
+  high: averageTemp(ranked.filter((b) => b.n !== null && b.n >= 0.5)),
+  low: averageTemp(ranked.filter((b) => b.n !== null && b.n < 0.35)),
+};
+
 const bySlug = new Map(barrios.map((b) => [b.slug, b]));
 export const barrioBySlug = (slug: string) => bySlug.get(slug);
 

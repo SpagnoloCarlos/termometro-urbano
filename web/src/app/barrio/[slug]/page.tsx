@@ -19,24 +19,24 @@ const placeName = (b: Barrio) => (b.town && b.town !== b.name ? `${b.name}, ${b.
 export async function generateMetadata({ params }: PageProps<"/barrio/[slug]">): Promise<Metadata> {
   const b = barrioBySlug((await params).slug);
   if (!b) return {};
-  const title = `Calor en ${placeName(b)}: ${fmt(b.t)} °C en el suelo`;
+  const title = `Calor en ${placeName(b)}: ${fmt(b.t)} °C`;
   const description =
-    `En verano, el suelo de ${placeName(b)} llega a ${fmt(b.t)} °C: ${versusCity(b)}. ` +
-    `Vegetación, evolución de ${meta.years.length} veranos y barrios vecinos, con datos satelitales.`;
+    `El suelo de ${placeName(b)} llega a ${fmt(b.t)} °C en verano: ${versusCity(b)}. ` +
+    `Mirá su vegetación y su evolución.`;
   const url = `/barrio/${b.slug}`;
   return {
-    title,
+    title: { absolute: title }, // sin el nombre del sitio, para que entre completo en los buscadores
     description,
     alternates: { canonical: url },
     openGraph: {
-      title: `${title} | ${SITE_NAME}`,
+      title,
       description,
       url,
       type: "article",
       locale: "es_AR",
       siteName: SITE_NAME,
     },
-    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -76,6 +76,17 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
             name: `${placeName(barrio)}, Tucumán, Argentina`,
             geo: { "@type": "GeoCoordinates", latitude: barrio.lat, longitude: barrio.lon },
           },
+        }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Mapa", item: `${SITE_URL}/` },
+            { "@type": "ListItem", position: 2, name: "Barrios", item: `${SITE_URL}/barrios` },
+            { "@type": "ListItem", position: 3, name: barrio.name },
+          ],
         }}
       />
       <div aria-hidden className="h-1.5 w-full" style={{ background: cssGradient(meta, "to right") }} />
