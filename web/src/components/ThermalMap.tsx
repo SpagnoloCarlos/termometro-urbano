@@ -29,6 +29,7 @@ type Props = {
   onHover: (info: HoverInfo) => void;
   onPickBarrio: (id: number | null) => void;
   onIntroDone: () => void;
+  onUnavailable: () => void; // el mapa no se pudo crear, casi siempre por falta de WebGL
 };
 
 function DeckOverlay(props: MapboxOverlayProps) {
@@ -72,7 +73,7 @@ function focusCamera(focus: { lon: number; lat: number }) {
 
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
-export default function ThermalMap({ data, mode, highlight, greenSpaces, year, focus, onHover, onPickBarrio, onIntroDone }: Props) {
+export default function ThermalMap({ data, mode, highlight, greenSpaces, year, focus, onHover, onPickBarrio, onIntroDone, onUnavailable }: Props) {
   const mapRef = useRef<MapRef>(null);
   const [labelLayerId, setLabelLayerId] = useState<string | undefined>();
   const [ready, setReady] = useState(false);
@@ -240,6 +241,13 @@ export default function ThermalMap({ data, mode, highlight, greenSpaces, year, f
       initialViewState={{ longitude: CITY_CENTER[0] - 0.03, latitude: CITY_CENTER[1] + 0.005, zoom: 11.1, pitch: 0, bearing: 0 }}
       mapStyle={STYLE_URL as unknown as StyleSpecification}
       onLoad={handleLoad}
+      // MapLibre acepta WebGL 1, pero deck.gl necesita WebGL 2: sin eso, que falle acá y se muestre el aviso
+      canvasContextAttributes={{ contextType: "webgl2" }}
+      onError={(e) => {
+        console.error(e.error);
+        // Sin target, el error es de la creación del mapa y no de un recurso suelto (un tile, una fuente)
+        if (!e.target) onUnavailable();
+      }}
       // Los tipos de react-map-gl 8 no coinciden con LngLatBoundsLike de maplibre-gl 6; el valor es válido en runtime
       maxBounds={[meta.bounds[0] - 0.25, meta.bounds[1] - 0.2, meta.bounds[2] + 0.25, meta.bounds[3] + 0.2] as never}
       minZoom={10}

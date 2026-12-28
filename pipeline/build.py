@@ -630,6 +630,8 @@ def main():
         "recentMedian": round(recent_median, 1),
         # Escenas con dato por verano (máximo de observaciones válidas en un mismo píxel)
         "scenes": {str(y): int(comps[y]["count"].max()) for y in YEARS},
+        # Veces que se midió un lugar típico de la ciudad: es menor, porque cada escena tiene nubes en otra parte
+        "clearViews": {str(y): int(np.median(comps[y]["count"].ravel()[is_urban[inv]])) for y in YEARS},
         "acquisitionLocalTime": "11:15",
         "barrioCount": sum(b["kind"] == "barrio" for b in barrios),
         "rankedCount": len(ranked),

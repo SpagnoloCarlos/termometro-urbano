@@ -66,6 +66,7 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 
 - **Ajuste climático:** las imágenes `lst_<año>` ya vienen ajustadas (LST - mediana urbana del año + mediana reciente), pero las series `y` de los JSON son valores crudos. Para mostrar un hexágono en un año dado usar `hexValue()`, que aplica el mismo ajuste. `BarrioCard` compara a propósito la serie cruda del barrio con la mediana cruda de la ciudad.
 - **Año:** `year` en los componentes es un índice en `meta.years`, no el año; `null` significa promedio de los veranos recientes (`meta.recent`). El verano N va de diciembre de N-1 a febrero de N.
+- **Mediciones por verano:** `meta.scenes` es el máximo de observaciones en un solo píxel y exagera; `meta.clearViews` es la mediana de la mancha urbana. Para hablar de confianza usar `yearViews()`. El umbral de "menos preciso" (`FEW_VIEWS`) también está escrito en `/como-se-hizo`.
 - **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Tampoco lo tienen los barrios con menos de `MIN_RANK_HEXES` hexágonos ni los que no tienen ninguno en la mancha urbana (`p` nulo): muestran su dato, pero sin puesto. Para armar rankings, filtrar por `rank !== undefined`.
 - **Asignación de hexágonos:** `hex.b` es el barrio más cercano a menos de 1,5 km, mientras que los promedios de cada barrio usan 0,8 km (o un anillo alrededor del nodo si es chico). Lo resaltado en el mapa puede no coincidir con los hexágonos promediados.
 - Los `id` de barrio dependen del orden de los resultados de OpenStreetMap y pueden cambiar con `--refresh`: son solo para cruzar `barrios.json` con `hexes.json`. El identificador público es `slug`, que sale del nombre (`assign_slugs()` en `build.py`) y se usa en las URLs. Para corregir cómo se muestra un nombre, usar `NAME_FIXES` en `build.py`, no editar el JSON. Un `slug` publicado no se puede perder: si desaparece, agregar la redirección en `web/src/lib/barrio-redirects.json`; los nuevos se suman a `web/tests/unit/published-slugs.json`. Los barrios repetidos en OpenStreetMap se quitan con `DUPLICATES`.
@@ -94,6 +95,7 @@ La portada tiene, debajo del mapa, contenido prerenderizado para buscadores (`Ab
 En `ThermalMap.tsx`:
 
 - Las capas de deck.gl (raster y hexágonos H3 extruidos) se dibujan dentro del contexto de MapLibre, debajo de las etiquetas (`beforeId`). Si un accessor depende de un valor nuevo, agregarlo a `updateTriggers` o la capa no se recalcula.
+- Si el mapa no se puede crear (sin WebGL 2), `onUnavailable` hace que `Experience` muestre `NoMapNotice` y oculte lo que depende del mapa; el buscador, la ficha y el comparador de veranos siguen funcionando.
 - `focus` lleva `key: Date.now()` para poder volver a volar al mismo barrio. Tocar el mapa selecciona sin mover la cámara; elegir desde el buscador o una lista sí la mueve.
 - El `padding` de `flyTo` siempre debe ser un objeto completo: MapLibre lee `padding.top` aunque el valor sea `undefined`.
 - La animación de entrada respeta `prefers-reduced-motion`, y los controles aparecen recién con `onIntroDone`.

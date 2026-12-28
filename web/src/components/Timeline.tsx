@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import type { Meta } from "@/lib/thermal";
+import { yearViews, type Meta } from "@/lib/thermal";
 
 type Props = {
   meta: Meta;
@@ -33,6 +33,7 @@ export default function Timeline({ meta, year, onChange }: Props) {
     year === null
       ? `Hoy (${meta.recent[0]}-${String(meta.recent[meta.recent.length - 1]).slice(2)})`
       : `Verano ${meta.years[year] - 1}-${String(meta.years[year]).slice(2)}`;
+  const { views, few } = yearViews(year, meta);
 
   return (
     <div className="rounded-2xl bg-panel/85 px-3 py-2 backdrop-blur-md sm:px-4 sm:py-3">
@@ -56,6 +57,9 @@ export default function Timeline({ meta, year, onChange }: Props) {
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="flex items-baseline justify-between gap-2">
             <span className="font-display text-xl font-semibold tabular-nums">{label}</span>
+            <span className="shrink-0 text-xs text-mist tabular-nums" title="Veces que el satélite midió sin nubes un lugar típico de la ciudad">
+              {views} mediciones
+            </span>
           </label>
           <input
             id={id}
@@ -64,7 +68,7 @@ export default function Timeline({ meta, year, onChange }: Props) {
             max={last}
             step={1}
             value={pos}
-            aria-valuetext={label}
+            aria-valuetext={`${label}, ${views} mediciones${few ? ", menos preciso" : ""}`}
             onChange={(e) => {
               setPlaying(false);
               const v = Number(e.target.value);
@@ -74,6 +78,7 @@ export default function Timeline({ meta, year, onChange }: Props) {
           />
           <div className="flex justify-between text-[0.7rem] text-mist tabular-nums" aria-hidden>
             <span>{meta.years[0]}</span>
+            {few && <span className="text-heat">Pocas mediciones: menos preciso</span>}
             <span>Hoy</span>
           </div>
         </div>

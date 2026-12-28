@@ -51,6 +51,12 @@ describe("barrios.json", () => {
   });
 });
 
+describe("meta.json", () => {
+  it("dice cuántas veces se midió cada verano", () => {
+    for (const y of meta.years) expect(meta.clearViews[String(y)], String(y)).toBeGreaterThan(0);
+  });
+});
+
 describe("URLs publicadas", () => {
   it("no se pierde ninguna: existe el barrio o hay una redirección", () => {
     const lost = publishedSlugs.filter((s) => !slugs.has(s) && !redirects[s]);

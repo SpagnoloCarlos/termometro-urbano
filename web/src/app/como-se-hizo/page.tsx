@@ -157,9 +157,10 @@ export default function ComoSeHizo() {
 
         <div className="mt-6 overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="pb-2 text-left text-mist">Escenas con dato por verano</caption>
+            <caption className="pb-2 text-left text-mist">Imágenes con dato por verano y mediciones de un lugar típico</caption>
             <thead>
               <tr className="text-mist">
+                <td />
                 {meta.years.map((y) => (
                   <th key={y} scope="col" className="px-1 pb-1 font-normal tabular-nums">
                     {String(y).slice(2)}
@@ -168,16 +169,30 @@ export default function ComoSeHizo() {
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-line">
-                {meta.years.map((y) => (
-                  <td key={y} className="px-1 pt-1.5 text-center font-display text-lg font-semibold tabular-nums">
-                    {meta.scenes[String(y)]}
-                  </td>
-                ))}
-              </tr>
+              {(
+                [
+                  ["Imágenes", meta.scenes],
+                  ["Mediciones", meta.clearViews],
+                ] as const
+              ).map(([name, values]) => (
+                <tr key={name} className="border-t border-line">
+                  <th scope="row" className="py-1.5 pr-2 text-left font-normal text-mist">
+                    {name}
+                  </th>
+                  {meta.years.map((y) => (
+                    <td key={y} className="px-1 py-1.5 text-center font-display text-lg font-semibold tabular-nums">
+                      {values[String(y)]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+        <P>
+          Las nubes tapan partes distintas en cada imagen, por eso un lugar típico de la ciudad se mide menos veces que
+          la cantidad de imágenes. Ese segundo número es el que aparece en la línea de tiempo del mapa.
+        </P>
 
         <H2 id="mapa">Cómo se arma el mapa</H2>
         <P>
@@ -259,8 +274,9 @@ export default function ComoSeHizo() {
         <ul className="mt-4 list-disc space-y-2 pl-5 leading-[1.7] text-ash/90 marker:text-mist">
           <li>Es temperatura de superficie a media mañana, no la temperatura del aire ni la máxima del día.</li>
           <li>
-            Algunos veranos tienen pocas escenas despejadas ({meta.scenes[String(first + 1)]} en {first + 1}), y esos años
-            son menos precisos.
+            Algunos veranos tienen pocos días despejados: en {first + 1}, un lugar típico se midió solo{" "}
+            {meta.clearViews[String(first + 1)]} veces. Los que tienen menos de 6 mediciones se marcan como menos precisos en
+            la línea de tiempo. La cantidad no lo explica todo: otros veranos también pueden tener valores atípicos.
           </li>
           <li>
             La mancha urbana es la actual (WorldCover 2021). En los años anteriores se muestran los mismos hexágonos,
