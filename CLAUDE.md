@@ -89,7 +89,7 @@ Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desm
 
 La portada tiene, debajo del mapa, contenido prerenderizado para buscadores (`AboutMap`). Los títulos de barrios y comparaciones usan `title.absolute` (sin el nombre del sitio) para no pasar de unos 60 caracteres; un test de navegador controla título, descripción y canónica de todo el sitemap. La fecha del sitemap es `meta.updated`, que escribe el pipeline.
 
-`/comparar?a=<slug>&b=<slug>` se arma en el servidor en cada visita (es la única ruta que lee `searchParams`), para que el título de la vista previa lleve los dos barrios. Armar esas URLs con `comparePath()`; los slugs viejos se resuelven con `barrioByParam()`.
+`/comparar?a=<slug>&b=<slug>` se arma en el servidor en cada visita (es la única ruta que lee `searchParams`), para que el título de la vista previa lleve los dos barrios. Armar esas URLs con `comparePath()`; los slugs viejos se resuelven con `barrioByParam()`. Su imagen para redes sale de `/comparar/imagen`, que se genera al pedirla y queda un año en la CDN: la URL (`compareImagePath()`) lleva la versión de los datos, pero no la del diseño. El dibujo compartido con la imagen de cada barrio está en `lib/social-image.tsx`.
 
 En `ThermalMap.tsx`:
 

@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   // Título, descripción y URL canónica siempre en el <head>: en /comparar, que se arma en cada visita,
   // Next los mandaría después en el <body> y Google ignora ahí la canónica.
   htmlLimitedBots: /.*/,
+  // Las tipografías de la imagen de cada comparación, que se genera en el servidor y no en el build
+  outputFileTracingIncludes: { "/comparar/imagen": ["./assets/fonts/*.ttf"] },
   cacheComponents: true,
   partialPrefetching: true,
   // Los datos solo cambian al volver a correr el pipeline: un día en el navegador y una semana en la CDN

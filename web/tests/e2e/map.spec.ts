@@ -144,6 +144,15 @@ test("las páginas del sitemap tienen sus datos para buscadores en el head", asy
   expect(titles.size).toBe(paths.length + 1);
 });
 
+test("cada comparación tiene su imagen para redes", async ({ page, request }) => {
+  await page.goto("/comparar?a=centro&b=yerba-buena");
+  const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
+  expect(image.pathname).toBe("/comparar/imagen");
+  const response = await request.get(image.pathname + image.search);
+  expect(response.headers()["content-type"]).toBe("image/png");
+  expect((await request.get("/comparar/imagen?a=centro&b=no-existe")).status()).toBe(404);
+});
+
 test("cada barrio tiene su imagen para redes", async ({ page, request }) => {
   await page.goto("/barrio/centro");
   const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
