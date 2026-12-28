@@ -3,20 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import History from "@/components/History";
 import JsonLd from "@/components/JsonLd";
-import { SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { barrioBySlug, barrios, meta, neighbors } from "@/lib/static-data";
-import { cssGradient, fmt, greenLabel, HEX_KM2, signed, type Barrio } from "@/lib/thermal";
+import { cssGradient, fmt, greenLabel, HEX_KM2, signed, versusCity, type Barrio } from "@/lib/thermal";
 
 const recentLabel = `${meta.recent[0]} a ${meta.recent[meta.recent.length - 1]}`;
 
 export function generateStaticParams() {
   return barrios.map((b) => ({ slug: b.slug }));
-}
-
-/** Diferencia con la mediana urbana, en palabras. */
-function versusCity(b: Barrio) {
-  if (b.a === 0) return "igual que lo típico en la ciudad";
-  return `${fmt(Math.abs(b.a))} °C ${b.a > 0 ? "más caliente" : "más fresco"} que lo típico en la ciudad`;
 }
 
 const placeName = (b: Barrio) => (b.town && b.town !== b.name ? `${b.name}, ${b.town}` : b.name);
@@ -40,9 +34,8 @@ export async function generateMetadata({ params }: PageProps<"/barrio/[slug]">):
       type: "article",
       locale: "es_AR",
       siteName: SITE_NAME,
-      images: [SOCIAL_IMAGE],
     },
-    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: [SOCIAL_IMAGE] },
+    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description },
   };
 }
 

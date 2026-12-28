@@ -73,7 +73,7 @@ El barrio, el verano y la vista se reflejan en la URL (`/?barrio=centro&verano=2
 
 Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desmontarla: el estado se conserva y los efectos corren de nuevo al volver. deck.gl no sobrevive a eso, por lo que `Experience` descarta `data` al ocultarse para que el mapa se monte desde cero.
 
-`/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Las páginas que definen su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
+`/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Cada barrio tiene su imagen para redes (`opengraph-image.tsx`, con las tipografías de `web/assets/fonts`). Las demás páginas que definan su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
 
 En `ThermalMap.tsx`:
 

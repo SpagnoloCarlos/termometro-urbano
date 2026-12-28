@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-/** Comparte la URL actual: menú del sistema en el celular, copiar enlace en escritorio. */
-export default function ShareButton({ title }: { title: string }) {
+/**
+ * Comparte un barrio: menú del sistema en el celular, copiar enlace en escritorio.
+ * Va la página del barrio, que tiene su propia imagen de vista previa, salvo que se haya elegido
+ * un verano o una vista: en ese caso va el mapa tal como se está viendo.
+ */
+export default function ShareButton({ title, slug }: { title: string; slug: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
@@ -13,7 +17,9 @@ export default function ShareButton({ title }: { title: string }) {
   }, [status]);
 
   const share = async () => {
-    const url = window.location.href;
+    const params = new URLSearchParams(window.location.search);
+    const customView = params.has("verano") || params.has("vista");
+    const url = customView ? window.location.href : `${window.location.origin}/barrio/${slug}`;
     if ("share" in navigator && window.matchMedia("(pointer: coarse)").matches) {
       try {
         await navigator.share({ title, url });

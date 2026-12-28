@@ -70,7 +70,7 @@ export default function BarrioCard({ barrio, data, onClose }: Props) {
         >
           Ver todos los datos
         </Link>
-        <ShareButton title={`El calor en ${barrio.name}`} />
+        <ShareButton title={`El calor en ${barrio.name}`} slug={barrio.slug} />
       </div>
     </article>
   );

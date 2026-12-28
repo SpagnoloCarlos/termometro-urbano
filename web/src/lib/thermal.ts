@@ -145,4 +145,10 @@ export function greenLabel(n: number | null) {
   return "Mucho";
 }
 
+/** Diferencia con la mediana urbana, en palabras. */
+export function versusCity(b: Barrio) {
+  if (b.a === 0) return "igual que lo típico en la ciudad";
+  return `${fmt(Math.abs(b.a))} °C ${b.a > 0 ? "más caliente" : "más fresco"} que lo típico en la ciudad`;
+}
+
 export const HEX_KM2 = 0.105; // superficie de un hexágono H3 resolución 9
