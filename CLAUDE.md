@@ -45,6 +45,8 @@ Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e i
 
 La lista de veranos sale de `meta.json` ya publicado; `--sumar-verano` agrega uno solo y no vuelve a consultar OpenStreetMap si hay caché. Pasos: rama nueva, `build.py --sumar-verano`, revisar `pipeline/informe.md` (ignorado por git) y resolver lo pendiente, `npm test`, build, tests de navegador y pull request con el informe como descripción. Para repetirlo, primero descartar los cambios de `web/public/data`: si no, toma el verano recién agregado como publicado. En una computadora sin `pipeline/cache` se baja todo de nuevo, incluidos los barrios de OpenStreetMap, que pueden haber cambiado.
 
+`.github/workflows/recordatorio.yml` abre un issue con estos pasos cada 20 de marzo.
+
 No escribir en la web la cantidad de veranos ni el último año: usar `meta.years`.
 
 ## Next.js 16
@@ -99,6 +101,8 @@ Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desm
 La portada tiene, debajo del mapa, contenido prerenderizado para buscadores (`AboutMap`). Los títulos de barrios y comparaciones usan `title.absolute` (sin el nombre del sitio) para no pasar de unos 60 caracteres; un test de navegador controla título, descripción y canónica de todo el sitemap. La fecha del sitemap es `meta.updated`, que escribe el pipeline.
 
 `/comparar?a=<slug>&b=<slug>` se arma en el servidor en cada visita (es la única ruta que lee `searchParams`), para que el título de la vista previa lleve los dos barrios. Armar esas URLs con `comparePath()`; los slugs viejos se resuelven con `barrioByParam()`. Su imagen para redes sale de `/comparar/imagen`, que se genera al pedirla y queda un año en la CDN: la URL (`compareImagePath()`) lleva la versión de los datos, pero no la del diseño. El dibujo compartido con la imagen de cada barrio está en `lib/social-image.tsx`.
+
+`/datos/barrios.csv` (`lib/open-data.ts`) es la descarga pública, con licencia ODbL: puede estar enlazada desde afuera, así que no cambiar su dirección ni renombrar o reordenar columnas; las nuevas van al final. Sus columnas se explican en `/como-se-hizo#descarga`.
 
 En `ThermalMap.tsx`:
 

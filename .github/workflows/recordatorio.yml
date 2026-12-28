@@ -1,0 +1,37 @@
+name: Recordatorio de actualización anual
+
+# Cada 20 de marzo, cuando ya están las imágenes definitivas del verano.
+# GitHub desactiva las tareas programadas si el repositorio pasa 60 días sin actividad.
+on:
+  schedule:
+    - cron: "0 12 20 3 *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  issue:
+    name: Abrir el issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          year=$(date +%Y)
+          title="Sumar el verano $((year - 1))-$year"
+          if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fxq "$title"; then
+            echo "Ya existe: $title"
+            exit 0
+          fi
+          gh issue create --title "$title" --body-file - <<'EOF'
+          Ya están las imágenes del último verano. Conviene hacerlo en la computadora que tiene `pipeline/cache`.
+
+          - [ ] Crear una rama desde `master`.
+          - [ ] En `pipeline/`, correr `.venv/Scripts/python -u build.py --sumar-verano`.
+          - [ ] Revisar `pipeline/informe.md` y resolver lo que marque.
+          - [ ] En `web/`, correr `npm test`, `npm run build` y `npm run test:e2e`.
+          - [ ] Abrir el pull request con el informe como descripción.
+          EOF

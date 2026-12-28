@@ -80,6 +80,10 @@ npm run build && npm run test:e2e # navegador
 - Open-Meteo, pronóstico (CC BY 4.0).
 - Mapa base de CARTO.
 
+## Licencia de los datos
+
+Los datos de `web/public/data` y la [planilla de barrios](https://termometro-tucuman.vercel.app/datos/barrios.csv) se publican con la licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), la misma de OpenStreetMap. La licencia no incluye el código.
+
 ## Autor
 
 Hecho por [Carlos Spagnolo](https://carlos-spagnolo.vercel.app/).

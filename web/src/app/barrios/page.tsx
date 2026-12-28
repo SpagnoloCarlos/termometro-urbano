@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import RankingTable, { type RankingRow } from "@/components/RankingTable";
+import { CSV_PATH } from "@/lib/open-data";
 import { SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
 import { barrios, intro, meta } from "@/lib/static-data";
 import { cssGradient, fmt, type Barrio } from "@/lib/thermal";
@@ -71,7 +72,11 @@ export default function Ranking() {
           También podés{" "}
           <Link href="/comparar" className="underline decoration-line underline-offset-4 hover:decoration-heat">
             comparar dos barrios
-          </Link>
+          </Link>{" "}
+          o{" "}
+          <a href={CSV_PATH} download className="underline decoration-line underline-offset-4 hover:decoration-heat">
+            descargar los datos
+          </a>
           .
         </p>
 
@@ -97,6 +102,10 @@ export default function Ranking() {
             comparar bien: son muy chicos para el detalle del satélite o están rodeados de campo, fuera de la mancha urbana.{" "}
             <Link href="/como-se-hizo" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
               Cómo se hizo
+            </Link>
+            {" · "}
+            <Link href="/como-se-hizo#descarga" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
+              Qué trae la descarga y su licencia
             </Link>
           </p>
         </div>

@@ -185,3 +185,11 @@ test("sin WebGL se explica el problema y se puede buscar un barrio igual", async
   await page.getByRole("link", { name: "Ver el ranking de barrios" }).click();
   await expect(page).toHaveURL("/barrios");
 });
+
+test("los datos se descargan desde el ranking", async ({ page }) => {
+  await page.goto("/barrios");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "descargar los datos" }).click()]);
+  expect(download.suggestedFilename()).toBe("termometro-urbano-tucuman-barrios.csv");
+  await page.getByRole("link", { name: "Qué trae la descarga y su licencia" }).click();
+  await expect(page.getByRole("heading", { name: "Datos abiertos" })).toBeInViewport();
+});

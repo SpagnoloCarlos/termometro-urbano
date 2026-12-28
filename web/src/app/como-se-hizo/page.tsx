@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
+import { CSV_PATH, DATA_LICENSE } from "@/lib/open-data";
 import { AUTHOR, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
-import { coolest, hottest, meta, totalScenes } from "@/lib/static-data";
+import { barrios, coolest, hottest, meta, totalScenes } from "@/lib/static-data";
 import { cssGradient, dataUrl, fmt } from "@/lib/thermal";
 
 const TITLE = "Cómo se hizo el mapa de calor de Tucumán";
@@ -70,8 +71,10 @@ export default function ComoSeHizo() {
           isBasedOn: ["Landsat 8/9 Collection 2 Level-2 (USGS)", "ESA WorldCover 10 m", "OpenStreetMap"],
           inLanguage: "es-AR",
           isAccessibleForFree: true,
+          license: DATA_LICENSE.url,
           dateModified: meta.updated,
           distribution: [
+            { "@type": "DataDownload", name: "Barrios (CSV)", encodingFormat: "text/csv", contentUrl: `${SITE_URL}${CSV_PATH}` },
             { "@type": "DataDownload", name: "Barrios", encodingFormat: "application/json", contentUrl: `${SITE_URL}/data/barrios.json` },
             { "@type": "DataDownload", name: "Hexágonos", encodingFormat: "application/json", contentUrl: `${SITE_URL}/data/hexes.json` },
           ],
@@ -289,6 +292,48 @@ export default function ComoSeHizo() {
           </li>
           <li>El detalle real es de unos 100 metros: sirve para comparar zonas, no casas.</li>
         </ul>
+
+        <H2 id="descarga">Datos abiertos</H2>
+        <P>
+          Podés bajar una planilla con los {barrios.length} barrios y localidades, y usarla en una nota, una clase o un
+          proyecto. Se abre con Excel o Google Sheets.
+        </P>
+        <p className="mt-5">
+          <a href={CSV_PATH} download className="inline-block rounded-full bg-ash px-4 py-2 text-sm text-night">
+            Descargar los datos (CSV)
+          </a>
+        </p>
+        <ul className="mt-5 list-disc space-y-2 pl-5 leading-[1.7] text-ash/90 marker:text-mist">
+          <li>
+            <strong>Temperatura:</strong> la del suelo a media mañana, promedio de los veranos {meta.recent[0]} a{" "}
+            {meta.recent[meta.recent.length - 1]}, y su diferencia con la mediana de la ciudad.
+          </li>
+          <li>
+            <strong>Vegetación:</strong> índice NDVI. Cuanto más alto, más verde.
+          </li>
+          <li>
+            <strong>Tendencia:</strong> grados por década respecto del resto de la ciudad.
+          </li>
+          <li>
+            <strong>Prioridad de arbolado:</strong> de 0 a 100. Vacía si el barrio está fuera de la mancha urbana.
+          </li>
+          <li>
+            <strong>Puesto:</strong> 1 es el más caliente. Vacío en las localidades y en los barrios que no se pueden medir
+            bien.
+          </li>
+          <li>
+            <strong>Hexágonos:</strong> cuántos se promediaron. Con menos de 3, tomá el dato con cuidado.
+          </li>
+        </ul>
+        <P>
+          Los datos se publican con la licencia{" "}
+          <a className="underline decoration-line underline-offset-4 hover:decoration-heat" href={DATA_LICENSE.url}>
+            {DATA_LICENSE.name}
+          </a>
+          : podés usarlos para cualquier fin, también comercial, si citás la fuente. Si publicás una base de datos hecha a
+          partir de esta, tiene que llevar la misma licencia. Para citarlos: “{SITE_NAME}, con datos de Landsat (USGS), ESA
+          WorldCover y © colaboradores de OpenStreetMap”.
+        </P>
 
         <H2 id="fuentes">Fuentes y licencias</H2>
         <ul className="mt-4 space-y-2 leading-[1.7] text-ash/90">
