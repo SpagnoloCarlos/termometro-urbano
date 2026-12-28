@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { fmt, greenLabel, HEX_KM2, nearbyGreen, signed, type Barrio, type ThermalData } from "@/lib/thermal";
+import { comparePath, fmt, greenLabel, HEX_KM2, nearbyGreen, signed, type Barrio, type ThermalData } from "@/lib/thermal";
 import GreenList from "./GreenList";
 import History from "./History";
 import ShareButton from "./ShareButton";
@@ -66,6 +66,14 @@ export default function BarrioCard({ barrio, data, onClose }: Props) {
             <b className="font-display text-base">{fmt(Math.abs(barrio.tr))}°</b> por década frente al resto de la ciudad.
           </p>
         )}
+        <p className="mt-4 text-sm">
+          <Link
+            href={comparePath(barrio.slug)}
+            className="underline decoration-mist underline-offset-4 transition-colors hover:decoration-heat"
+          >
+            Comparar con otro barrio
+          </Link>
+        </p>
         {greenSpaces.length > 0 && (
           <section className="mt-5">
             <h3 className="mb-2 text-sm text-mist">Espacios verdes cercanos</h3>
@@ -80,7 +88,7 @@ export default function BarrioCard({ barrio, data, onClose }: Props) {
         >
           Ver todos los datos
         </Link>
-        <ShareButton title={`El calor en ${barrio.name}`} slug={barrio.slug} />
+        <ShareButton title={`El calor en ${barrio.name}`} path={`/barrio/${barrio.slug}`} />
       </div>
     </article>
   );

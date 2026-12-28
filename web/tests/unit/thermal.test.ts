@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtDistance, hexValue, nearbyGreen, normalize, plantColor, signed, thermalColor, versusCity, versusSurroundings, type Barrio, type GreenData, type Hex, type Meta } from "@/lib/thermal";
+import { comparePath, compareTemperature, fmtDistance, hexValue, nearbyGreen, normalize, plantColor, signed, thermalColor, versusCity, versusSurroundings, type Barrio, type GreenData, type Hex, type Meta } from "@/lib/thermal";
 
 const meta = {
   years: [2014, 2015],
@@ -33,6 +33,22 @@ describe("colores", () => {
     expect(thermalColor(-10, meta)).toEqual([0, 0, 0]);
     expect(thermalColor(90, meta)).toEqual([200, 0, 0]);
     expect(plantColor(150)).toEqual(plantColor(100));
+  });
+});
+
+describe("comparar", () => {
+  const a = { name: "A", t: 47.6 };
+  it("nombra primero al más caliente, sin importar el orden", () => {
+    expect(compareTemperature(a, { name: "B", t: 40.9 })).toBe("A es 6,7 °C más caliente que B");
+    expect(compareTemperature({ name: "B", t: 40.9 }, a)).toBe("A es 6,7 °C más caliente que B");
+  });
+  it("no marca una diferencia que no es significativa", () =>
+    expect(compareTemperature(a, { name: "B", t: 47.3 })).toBe("A y B tienen casi la misma temperatura"));
+  it("arma la URL con los barrios que haya", () => {
+    expect(comparePath()).toBe("/comparar");
+    expect(comparePath("centro")).toBe("/comparar?a=centro");
+    expect(comparePath(undefined, "sur")).toBe("/comparar?b=sur");
+    expect(comparePath("centro", "sur")).toBe("/comparar?a=centro&b=sur");
   });
 });
 

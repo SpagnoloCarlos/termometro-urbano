@@ -86,6 +86,8 @@ Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desm
 
 `/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Cada barrio tiene su imagen para redes (`opengraph-image.tsx`, con las tipografías de `web/assets/fonts`). Las demás páginas que definan su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
 
+`/comparar?a=<slug>&b=<slug>` se arma en el servidor en cada visita (es la única ruta que lee `searchParams`), para que el título de la vista previa lleve los dos barrios. Armar esas URLs con `comparePath()`; los slugs viejos se resuelven con `barrioByParam()`.
+
 En `ThermalMap.tsx`:
 
 - Las capas de deck.gl (raster y hexágonos H3 extruidos) se dibujan dentro del contexto de MapLibre, debajo de las etiquetas (`beforeId`). Si un accessor depende de un valor nuevo, agregarlo a `updateTriggers` o la capa no se recalcula.

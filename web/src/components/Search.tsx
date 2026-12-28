@@ -3,10 +3,18 @@
 import { useId, useMemo, useState } from "react";
 import { fmt, normalize, type Barrio } from "@/lib/thermal";
 
-type Props = { barrios: Barrio[]; onSelect: (id: number) => void };
+export type SearchOption = Pick<Barrio, "id" | "name" | "kind" | "t">;
+type Props = {
+  barrios: SearchOption[];
+  onSelect: (id: number) => void;
+  label?: string;
+  placeholder?: string;
+  initial?: string; // nombre ya elegido: vuelve a mostrarse si se sale sin elegir otro
+};
 
-export default function Search({ barrios, onSelect }: Props) {
-  const [query, setQuery] = useState("");
+export default function Search({ barrios, onSelect, label = "Buscar un barrio", placeholder = "Buscá tu barrio", initial }: Props) {
+  const [query, setQuery] = useState(initial ?? "");
+  const [chosen, setChosen] = useState(initial);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -23,16 +31,17 @@ export default function Search({ barrios, onSelect }: Props) {
       .map(({ b }) => b);
   }, [query, index]);
 
-  const choose = (b: Barrio) => {
+  const choose = (b: SearchOption) => {
     onSelect(b.id);
     setQuery(b.name);
+    if (initial !== undefined) setChosen(b.name);
     setOpen(false);
   };
 
   return (
     <div className="relative">
       <label htmlFor={`${listId}-input`} className="sr-only">
-        Buscar un barrio
+        {label}
       </label>
       <input
         id={`${listId}-input`}
@@ -41,15 +50,23 @@ export default function Search({ barrios, onSelect }: Props) {
         aria-controls={listId}
         aria-activedescendant={open && results[active] ? `${listId}-${results[active].id}` : undefined}
         autoComplete="off"
-        placeholder="Buscá tu barrio"
+        placeholder={placeholder}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onFocus={(e) => {
+          setOpen(true);
+          if (initial) e.target.select();
+        }}
+        onBlur={() =>
+          setTimeout(() => {
+            setOpen(false);
+            if (chosen !== undefined) setQuery(chosen);
+          }, 120)
+        }
         onKeyDown={(e) => {
           if (!results.length) return;
           if (e.key === "ArrowDown") {

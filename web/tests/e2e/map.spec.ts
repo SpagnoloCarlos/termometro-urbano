@@ -74,6 +74,24 @@ test("la ficha y la página del barrio muestran los espacios verdes cercanos", a
   await expect(page.getByRole("link", { name: "Plaza Independencia" })).toBeVisible();
 });
 
+test("se comparan dos barrios desde la ficha", async ({ page }) => {
+  await page.goto("/?barrio=centro");
+  await card(page).getByRole("link", { name: "Comparar con otro barrio" }).click();
+  await expect(page).toHaveURL("/comparar?a=centro");
+  await expect(page.getByRole("combobox", { name: "Primer barrio" })).toHaveValue("Centro");
+  await page.getByRole("combobox", { name: "Segundo barrio" }).fill("yerba");
+  await page.getByRole("option", { name: /^Yerba Buena/ }).click();
+  await expect(page).toHaveURL("/comparar?a=centro&b=yerba-buena");
+  await expect(page.getByRole("heading", { name: /^Centro es .* más caliente que Yerba Buena$/ })).toBeVisible();
+});
+
+test("el enlace de una comparación lleva los dos barrios en el título", async ({ page }) => {
+  await page.goto("/comparar?a=vial-1&b=centro"); // vial-1 es un slug viejo
+  await expect(page).toHaveTitle(/^Vial I o Centro/);
+  await page.goto("/comparar?a=no-existe&b=centro");
+  await expect(page.getByRole("heading", { name: "Comparar Centro con" })).toBeVisible();
+});
+
 test("mi ubicación encuentra el barrio", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -26.8283, longitude: -65.20534 });
