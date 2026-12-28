@@ -52,7 +52,7 @@ En `web/next.config.ts`:
 
 ## Contrato de datos
 
-`pipeline/build.py` escribe `meta.json`, `hexes.json`, `barrios.json`, `lst_<año>.webp` y `lst_actual.webp`. Los tipos correspondientes están a mano en `web/src/lib/thermal.ts` (con claves abreviadas: `t` temperatura, `y` serie por año, `p` prioridad de arbolado, `b` id de barrio, `a` anomalía, `n` NDVI, `tr` tendencia por década, `hx` cantidad de hexágonos). Un cambio de esquema hay que hacerlo en los dos lados.
+`pipeline/build.py` escribe `meta.json`, `hexes.json`, `barrios.json`, `verdes.json`, `lst_<año>.webp` y `lst_actual.webp`. Los tipos correspondientes están a mano en `web/src/lib/thermal.ts` (con claves abreviadas: `t` temperatura, `y` serie por año, `p` prioridad de arbolado, `b` id de barrio, `a` anomalía, `n` NDVI, `tr` tendencia por década, `hx` cantidad de hexágonos). Un cambio de esquema hay que hacerlo en los dos lados.
 
 Los mismos JSON llegan a la web por dos caminos:
 
@@ -68,6 +68,7 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 - **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Tampoco lo tienen los barrios con menos de `MIN_RANK_HEXES` hexágonos ni los que no tienen ninguno en la mancha urbana (`p` nulo): muestran su dato, pero sin puesto. Para armar rankings, filtrar por `rank !== undefined`.
 - **Asignación de hexágonos:** `hex.b` es el barrio más cercano a menos de 1,5 km, mientras que los promedios de cada barrio usan 0,8 km (o un anillo alrededor del nodo si es chico). Lo resaltado en el mapa puede no coincidir con los hexágonos promediados.
 - Los `id` de barrio dependen del orden de los resultados de OpenStreetMap y pueden cambiar con `--refresh`: son solo para cruzar `barrios.json` con `hexes.json`. El identificador público es `slug`, que sale del nombre (`assign_slugs()` en `build.py`) y se usa en las URLs. Para corregir cómo se muestra un nombre, usar `NAME_FIXES` en `build.py`, no editar el JSON. Un `slug` publicado no se puede perder: si desaparece, agregar la redirección en `web/src/lib/barrio-redirects.json`; los nuevos se suman a `web/tests/unit/published-slugs.json`. Los barrios repetidos en OpenStreetMap se quitan con `DUPLICATES`.
+- **Espacios verdes:** `verdes.json` trae `places` y, por `slug` de barrio, los índices de los 3 más cercanos y del más cercano que sea al menos 1 °C más fresco que su entorno (`cooler`). La temperatura (`t`, `d`) existe solo desde 1 hectárea, porque en plazas chicas el satélite mide también las calles. No llamarlos "refugios": el dato no asegura sombra, agua ni que estén abiertos. El orden de `nearbyGreen()` numera tanto la lista como las marcas del mapa.
 - `hexes.json` contiene solo la mancha urbana; el resto del territorio se ve en el raster.
 - Si cambia la metodología en `build.py`, actualizar los textos de `web/src/app/como-se-hizo/page.tsx`: los umbrales y criterios están escritos ahí en prosa.
 

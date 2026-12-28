@@ -10,6 +10,7 @@ Pipeline de datos de Termómetro Urbano Tucumán.
    - lst_<año>.webp     capa térmica coloreada por año
    - hexes.json         valores por hexágono (LST por año, NDVI, anomalía, tendencia, prioridad)
    - barrios.json       resumen por barrio para el buscador
+   - verdes.json        plazas y parques, y los más cercanos a cada barrio
    - meta.json          límites, años, escala de color y medianas de la ciudad
 
 Uso:  python build.py            (usa caché en ./cache si existe)
@@ -34,8 +35,12 @@ import rasterio
 import requests
 from PIL import Image
 from rasterio.enums import Resampling
+from rasterio.features import geometry_mask
 from rasterio.transform import from_bounds
 from rasterio.vrt import WarpedVRT
+from shapely.affinity import scale
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import polygonize, unary_union
 
 # ---------------------------------------------------------------- configuración
 WEST, SOUTH, EAST, NORTH = -65.36, -26.92, -65.12, -26.72  # Gran Tucumán
@@ -330,6 +335,101 @@ def urban_cells(cells: np.ndarray, built_hex: np.ndarray) -> set[str]:
     return keep
 
 
+# ---------------------------------------------------------------- espacios verdes
+GREEN_MIN_M2 = 1_000  # más chico que esto suele ser un cantero o una plazoleta
+GREEN_TEMP_MIN_M2 = 10_000  # el sensor térmico tiene ~100 m de detalle: en plazas chicas mide también las calles
+GREEN_COOLER = -1.0  # °C respecto del entorno para considerarlo claramente más fresco
+GREEN_MAX_M = 5_000  # más lejos ya no es "cercano"
+M_PER_LAT = 110_800
+M_PER_LON = 111_320 * math.cos(math.radians((SOUTH + NORTH) / 2))
+
+
+def fetch_green() -> list[dict]:
+    """Plazas y parques de OpenStreetMap, sin los de acceso privado: [{name, geom}]."""
+    cache_file = CACHE / "green.json"
+    if cache_file.exists() and "--refresh" not in sys.argv:
+        elements = json.loads(cache_file.read_text(encoding="utf-8"))["elements"]
+    else:
+        box = f"({SOUTH},{WEST},{NORTH},{EAST})"
+        q = f"""[out:json][timeout:90];
+        (
+          way["leisure"~"^(park|garden)$"]{box};
+          relation["leisure"~"^(park|garden)$"]{box};
+          way["place"="square"]{box};
+          way["landuse"="village_green"]{box};
+        );
+        out geom;"""
+        data = overpass(q).json()
+        cache_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        elements = data["elements"]
+
+    def rings(members, inner: bool):
+        lines = [
+            LineString([(p["lon"], p["lat"]) for p in m["geometry"]])
+            for m in members
+            if (m.get("role") == "inner") == inner and len(m.get("geometry") or []) > 1
+        ]
+        return unary_union(list(polygonize(unary_union(lines)))) if lines else Polygon()
+
+    green = []
+    for e in elements:
+        tags = e.get("tags", {})
+        name = tags.get("name")
+        is_green = (
+            tags.get("leisure") in ("park", "garden")
+            or tags.get("place") == "square"
+            or tags.get("landuse") == "village_green"
+        )
+        if not is_green or tags.get("access") in ("private", "no", "customers") or "club" in (name or "").lower():
+            continue
+        if e["type"] == "way":
+            pts = [(p["lon"], p["lat"]) for p in e.get("geometry", [])]
+            geom = Polygon(pts).buffer(0) if len(pts) > 3 and pts[0] == pts[-1] else Polygon()
+        elif e["type"] == "relation":
+            geom = rings(e["members"], False).difference(rings(e["members"], True))
+        else:
+            continue
+        area = geom.area * M_PER_LON * M_PER_LAT
+        if area >= GREEN_MIN_M2:
+            green.append({"name": name, "geom": geom, "area": area})
+
+    # Un mismo lugar puede estar cargado dos veces: queda el más grande
+    green.sort(key=lambda g: -g["area"])
+    unique: list[dict] = []
+    for g in green:
+        if not any(g["geom"].intersection(u["geom"]).area > 0.5 * g["geom"].area for u in unique):
+            unique.append(g)
+    return unique
+
+
+def green_spaces(barrios: list[dict], lst: np.ndarray) -> dict:
+    """Espacios verdes y, para cada barrio, los 3 más cercanos y el más cercano claramente más fresco que su entorno."""
+
+    def mask(geom):
+        return ~geometry_mask([geom], (HEIGHT, WIDTH), TRANSFORM)
+
+    green, places = fetch_green(), []
+    for g in green:
+        p = g["geom"].representative_point()
+        place = {"name": g["name"], "lat": round(p.y, 5), "lon": round(p.x, 5), "ha": round(g["area"] / 10_000, 1)}
+        if g["area"] >= GREEN_TEMP_MIN_M2:
+            inside = mask(g["geom"])
+            around = mask(g["geom"].buffer(150 / M_PER_LAT)) & ~inside
+            t = float(np.nanmean(lst[inside]))
+            place |= {"t": r1(t), "d": r1(t - float(np.nanmean(lst[around])))}
+        places.append(place)
+
+    metric = [scale(g["geom"], M_PER_LON, M_PER_LAT, origin=(0, 0)) for g in green]
+    near = {}
+    for b in barrios:
+        center = Point(b["lon"] * M_PER_LON, b["lat"] * M_PER_LAT)
+        by_distance = sorted((geom.distance(center), i) for i, geom in enumerate(metric))
+        by_distance = [(i, int(round(m, -1))) for m, i in by_distance if m <= GREEN_MAX_M]
+        cooler = next(((i, m) for i, m in by_distance if places[i].get("d", 0) <= GREEN_COOLER), None)
+        near[b["slug"]] = {"closest": by_distance[:3], "cooler": cooler}
+    return {"places": places, "near": near}
+
+
 # ---------------------------------------------------------------- agregación H3
 def pixel_cells() -> np.ndarray:
     """Índice H3 (como string) de cada píxel, aplanado."""
@@ -515,6 +615,8 @@ def main():
         b["rank"] = rank
     assign_slugs(barrios)
 
+    green = green_spaces(barrios, recent_lst)
+
     meta = {
         "bounds": [WEST, SOUTH, EAST, NORTH],
         "years": YEARS,
@@ -535,6 +637,7 @@ def main():
 
     (OUT / "hexes.json").write_text(json.dumps(hexes, separators=(",", ":")), encoding="utf-8")
     (OUT / "barrios.json").write_text(json.dumps(barrios, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (OUT / "verdes.json").write_text(json.dumps(green, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
     print(f"\nListo: {len(hexes)} hexágonos, {len(barrios)} barrios, salida en {OUT}")

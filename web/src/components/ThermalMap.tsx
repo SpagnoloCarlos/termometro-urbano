@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Map, { useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay, type MapboxOverlayProps } from "@deck.gl/mapbox";
-import { BitmapLayer } from "@deck.gl/layers";
+import { BitmapLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import type { PickingInfo } from "@deck.gl/core";
 import type { StyleSpecification, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { cellToLatLng } from "h3-js";
-import { dataUrl, hexValue, plantColor, thermalColor, type Hex, type ThermalData } from "@/lib/thermal";
+import { cellToLatLng, latLngToCell } from "h3-js";
+import { dataUrl, hexValue, plantColor, thermalColor, type Hex, type NearbyGreen, type ThermalData } from "@/lib/thermal";
 
 const STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const CITY_CENTER: [number, number] = [-65.2045, -26.8305]; // Plaza Independencia
@@ -23,6 +23,7 @@ type Props = {
   data: ThermalData;
   mode: ViewMode;
   highlight: Set<string> | null;
+  greenSpaces: NearbyGreen[]; // se marcan numerados, en el mismo orden que en la ficha
   year: number | null; // índice en meta.years; null = veranos recientes
   focus: { lon: number; lat: number; key: number } | null;
   onHover: (info: HoverInfo) => void;
@@ -71,7 +72,7 @@ function focusCamera(focus: { lon: number; lat: number }) {
 
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
-export default function ThermalMap({ data, mode, highlight, year, focus, onHover, onPickBarrio, onIntroDone }: Props) {
+export default function ThermalMap({ data, mode, highlight, greenSpaces, year, focus, onHover, onPickBarrio, onIntroDone }: Props) {
   const mapRef = useRef<MapRef>(null);
   const [labelLayerId, setLabelLayerId] = useState<string | undefined>();
   const [ready, setReady] = useState(false);
@@ -145,12 +146,20 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
   const rasterIn = easeOutCubic(Math.min(1, progress / 0.35));
   const risePhase = Math.max(0, (progress - 0.25) / 0.75);
 
+  const hexByCell = useMemo(() => new globalThis.Map(hexes.map((h) => [h.h, h])), [hexes]);
+
   const layers = useMemo(() => {
     if (!ready) return [];
     const showHex = mode !== "satellite";
     const plant = mode === "plant";
     const introOver = progress >= 1;
     const value = (d: Hex) => hexValue(d, year, meta);
+    const height = (d: Hex) => (plant ? (d.p ?? 0) * 6 : Math.max(0, value(d) - 30) * 42);
+    // Las marcas van sobre la columna de su hexágono, no a nivel del suelo, para que no parezcan corridas
+    const marks = greenSpaces.map(({ space }, i) => {
+      const hex = showHex ? hexByCell.get(latLngToCell(space.lat, space.lon, meta.h3Res)) : undefined;
+      return { label: String(i + 1), position: [space.lon, space.lat, hex ? height(hex) : 0] as [number, number, number] };
+    });
     const dim = ([r, g, b]: [number, number, number]): [number, number, number, number] => {
       // Opaco a propósito: la transparencia en 3D deja ver las columnas de atrás
       const k = 0.78;
@@ -176,8 +185,7 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
         elevationScale: 1,
         getElevation: (d) => {
           const local = Math.min(1, Math.max(0, (risePhase - (radial.get(d.h) ?? 0) * 0.55) / 0.45));
-          const h = plant ? (d.p ?? 0) * 6 : Math.max(0, value(d) - 30) * 42;
-          return h * easeOutCubic(local);
+          return height(d) * easeOutCubic(local);
         },
         getFillColor: (d) => {
           const rgb = plant ? plantColor(d.p ?? 0) : thermalColor(value(d), meta);
@@ -196,8 +204,35 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
         // Durante la entrada la altura se recalcula cuadro a cuadro; después se anima cada cambio
         transitions: introOver ? { getElevation: 650, getFillColor: 450 } : { getFillColor: 400 },
       }),
+      // Un par de capas por marca, con la 1 arriba de todo: si se superponen, no se mezclan los números
+      ...(introOver ? marks : []).slice().reverse().flatMap((mark) => [
+        new ScatterplotLayer<typeof mark>({
+          id: `green-mark-${mark.label}`,
+          data: [mark],
+          getPosition: (d) => d.position,
+          getRadius: 12,
+          radiusUnits: "pixels",
+          billboard: true,
+          getFillColor: [196, 240, 120],
+          stroked: true,
+          getLineColor: [20, 11, 51],
+          getLineWidth: 2,
+          lineWidthUnits: "pixels",
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
+        new TextLayer<typeof mark>({
+          id: `green-label-${mark.label}`,
+          data: [mark],
+          getPosition: (d) => d.position,
+          getText: (d) => d.label,
+          getSize: 14,
+          getColor: [20, 11, 51],
+          fontWeight: 700,
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
+      ]),
     ];
-  }, [ready, mode, meta, hexes, rasterIn, risePhase, radial, highlight, labelLayerId, year, progress]);
+  }, [ready, mode, meta, hexes, rasterIn, risePhase, radial, highlight, greenSpaces, hexByCell, labelLayerId, year, progress]);
 
   return (
     <Map

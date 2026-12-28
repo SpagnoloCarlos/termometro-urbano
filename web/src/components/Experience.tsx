@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { gridDisk, latLngToCell } from "h3-js";
 import Link from "next/link";
-import { hexValue, loadThermalData, type Intro, type ThermalData } from "@/lib/thermal";
+import { hexValue, loadThermalData, nearbyGreen, type Intro, type ThermalData } from "@/lib/thermal";
 import type { HoverInfo, ViewMode } from "./ThermalMap";
 import { patchMapUrl, readMapState } from "@/lib/url-state";
 import Search from "./Search";
@@ -88,6 +88,8 @@ export default function Experience({ intro }: { intro: Intro }) {
 
   const barrio = selected !== null && data ? data.barrioById.get(selected) : undefined;
 
+  const greenSpaces = useMemo(() => (barrio && data ? nearbyGreen(barrio.slug, data.green) : []), [barrio, data]);
+
   // Hexágonos a resaltar: los asignados al barrio, o el radio urbano de la localidad
   const highlight = useMemo(() => {
     if (!barrio || !data) return null;
@@ -104,6 +106,7 @@ export default function Experience({ intro }: { intro: Intro }) {
           data={data}
           mode={mode}
           highlight={highlight}
+          greenSpaces={greenSpaces}
           year={mode === "plant" ? null : year}
           focus={focus}
           onHover={setHover}
@@ -178,7 +181,7 @@ export default function Experience({ intro }: { intro: Intro }) {
         >
           <section className="pointer-events-auto w-full sm:max-w-md">
             {barrio && data ? (
-              <BarrioCard barrio={barrio} data={data} onClose={() => selectBarrio(null)} />
+              <BarrioCard key={barrio.id} barrio={barrio} data={data} onClose={() => selectBarrio(null)} />
             ) : mode === "plant" && data ? (
               <PlantPanel data={data} onSelect={(id) => selectBarrio(id)} />
             ) : (
