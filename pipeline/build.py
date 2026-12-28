@@ -25,6 +25,7 @@ import re
 import sys
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 import h3
@@ -632,6 +633,7 @@ def main():
         "acquisitionLocalTime": "11:15",
         "barrioCount": sum(b["kind"] == "barrio" for b in barrios),
         "rankedCount": len(ranked),
+        "updated": date.today().isoformat(),  # para el sitemap y los datos estructurados
         "source": "Landsat 8/9 Collection 2 Level-2 (USGS) via Microsoft Planetary Computer; barrios: OpenStreetMap",
     }
 

@@ -9,14 +9,14 @@ import { cssGradient, fmt, type Barrio } from "@/lib/thermal";
 const TITLE = "Ranking de calor por barrio en Tucumán";
 const DESCRIPTION =
   `Los ${meta.barrioCount} barrios del Gran San Miguel de Tucumán ordenados por temperatura del suelo en verano, ` +
-  "vegetación, tendencia y prioridad de arbolado. Buscá en qué puesto está el tuyo.";
+  "vegetación y falta de árboles. Buscá el tuyo.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/barrios" },
-  openGraph: { title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, url: "/barrios", type: "website", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
-  twitter: { card: "summary_large_image", title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, images: [SOCIAL_IMAGE] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/barrios", type: "website", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SOCIAL_IMAGE] },
 };
 
 // Solo los campos que usa la tabla, para no mandar al navegador las series por año
@@ -68,6 +68,11 @@ export default function Ranking() {
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ash/90">
           Entre {intro.hot.name} y {intro.cool.name} hay {fmt(intro.hot.t - intro.cool.t)}&nbsp;°C de diferencia en el
           suelo, en una mañana típica de verano. Ordená los barrios por calor, vegetación, tendencia o falta de árboles.
+          También podés{" "}
+          <Link href="/comparar" className="underline decoration-line underline-offset-4 hover:decoration-heat">
+            comparar dos barrios
+          </Link>
+          .
         </p>
 
         <div className="mt-10">

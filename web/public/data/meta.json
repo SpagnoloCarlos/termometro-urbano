@@ -123,5 +123,6 @@
  "acquisitionLocalTime": "11:15",
  "barrioCount": 159,
  "rankedCount": 145,
+ "updated": "2026-12-28",
  "source": "Landsat 8/9 Collection 2 Level-2 (USGS) via Microsoft Planetary Computer; barrios: OpenStreetMap"
 }

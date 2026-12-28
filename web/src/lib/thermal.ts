@@ -38,6 +38,7 @@ export type Meta = {
   recentMedian: number;
   barrioCount: number;
   rankedCount: number; // barrios con puesto en el ranking
+  updated: string; // fecha en que se generaron los datos (AAAA-MM-DD)
   source: string;
 };
 

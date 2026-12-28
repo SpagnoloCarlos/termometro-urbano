@@ -5,16 +5,17 @@ import { AUTHOR, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
 import { coolest, hottest, meta, totalScenes } from "@/lib/static-data";
 import { cssGradient, dataUrl, fmt } from "@/lib/thermal";
 
-const TITLE = "Cómo se hizo";
+const TITLE = "Cómo se hizo el mapa de calor de Tucumán";
 const DESCRIPTION =
-  "Metodología del Termómetro Urbano Tucumán: imágenes térmicas Landsat de 13 veranos, grilla hexagonal H3, " +
-  "mancha urbana de ESA WorldCover, ajuste por clima, tendencias y prioridad de arbolado. Fuentes y limitaciones.";
+  "Cómo medimos el calor de cada barrio de Tucumán: 13 veranos de imágenes del satélite Landsat, ajuste por clima, " +
+  "vegetación, fuentes y limitaciones.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/como-se-hizo" },
-  openGraph: { title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, url: "/como-se-hizo", type: "article", images: [SOCIAL_IMAGE] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/como-se-hizo", type: "article", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SOCIAL_IMAGE] },
 };
 
 const first = meta.years[0];
@@ -68,6 +69,12 @@ export default function ComoSeHizo() {
           variableMeasured: "Temperatura de superficie terrestre (°C)",
           isBasedOn: ["Landsat 8/9 Collection 2 Level-2 (USGS)", "ESA WorldCover 10 m", "OpenStreetMap"],
           inLanguage: "es-AR",
+          isAccessibleForFree: true,
+          dateModified: meta.updated,
+          distribution: [
+            { "@type": "DataDownload", name: "Barrios", encodingFormat: "application/json", contentUrl: `${SITE_URL}/data/barrios.json` },
+            { "@type": "DataDownload", name: "Hexágonos", encodingFormat: "application/json", contentUrl: `${SITE_URL}/data/hexes.json` },
+          ],
         }}
       />
 

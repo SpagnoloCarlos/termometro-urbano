@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   // deck.gl en modo intercalado se engancha al contexto WebGL de MapLibre y no tolera
   // el doble montaje de StrictMode en desarrollo ("WebGL context already attached").
   reactStrictMode: false,
+  // Título, descripción y URL canónica siempre en el <head>: en /comparar, que se arma en cada visita,
+  // Next los mandaría después en el <body> y Google ignora ahí la canónica.
+  htmlLimitedBots: /.*/,
   cacheComponents: true,
   partialPrefetching: true,
   // Los datos solo cambian al volver a correr el pipeline: un día en el navegador y una semana en la CDN

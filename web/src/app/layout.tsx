@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Big_Shoulders, Public_Sans } from "next/font/google";
-import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_SHORT_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const bigShoulders = Big_Shoulders({
@@ -17,8 +17,8 @@ const publicSans = Public_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME}: el calor de tu barrio, medido desde el espacio`,
-    template: `%s | ${SITE_NAME}`,
+    default: SITE_TITLE,
+    template: `%s | ${SITE_SHORT_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
@@ -42,16 +42,18 @@ export const metadata: Metadata = {
     locale: "es_AR",
     url: "/",
     siteName: SITE_NAME,
-    title: `${SITE_NAME}: el calor de tu barrio, medido desde el espacio`,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME}: el calor de tu barrio, medido desde el espacio`,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: { index: true, follow: true },
   category: "science",
+  // Search Console revisa cada tanto que siga publicado: si se quita, se pierde el acceso
+  verification: { google: "Hkg0EydtlqgL6wAbFBdbCyLUomCnmBmpJ-yvdGr4iss" },
 };
 
 export const viewport: Viewport = {

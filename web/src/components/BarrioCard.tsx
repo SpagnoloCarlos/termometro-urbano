@@ -22,7 +22,7 @@ export default function BarrioCard({ barrio, data, onClose }: Props) {
         </svg>
       </button>
 
-      <div className="min-h-0 overflow-y-auto p-4 pb-3 sm:p-6 sm:pb-4">
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 pb-3 sm:p-6 sm:pb-4">
         <h2 className="pr-8 text-lg font-semibold leading-tight">{barrio.name}</h2>
         <p className="text-sm text-mist">{barrio.kind === "localidad" ? "Localidad del Gran Tucumán" : barrio.town}</p>
 

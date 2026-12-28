@@ -19,7 +19,7 @@ import {
   type Barrio,
 } from "@/lib/thermal";
 
-const TITLE = "Comparar dos barrios";
+const TITLE = "Comparar el calor de dos barrios";
 const DESCRIPTION =
   "Elegí dos barrios del Gran San Miguel de Tucumán y compará su temperatura del suelo en verano, " +
   "su vegetación y cómo cambiaron desde 2014.";
@@ -38,14 +38,13 @@ export async function generateMetadata({ searchParams }: PageProps<"/comparar">)
   const { a, b } = await readPair(searchParams);
   const title = a && b ? `${a.name} o ${b.name}: ¿dónde hace más calor?` : TITLE;
   const description = a && b ? `En verano, el suelo de ${a.name} llega a ${fmt(a.t)} °C y el de ${b.name}, a ${fmt(b.t)} °C.` : DESCRIPTION;
-  const social = `${title} | ${SITE_NAME}`;
   return {
-    title,
+    title: a && b ? { absolute: title } : title,
     description,
     // Hay miles de pares posibles: para los buscadores es una sola página
     alternates: { canonical: "/comparar" },
-    openGraph: { title: social, description, url: comparePath(a?.slug, b?.slug), type: "website", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
-    twitter: { card: "summary_large_image", title: social, description, images: [SOCIAL_IMAGE] },
+    openGraph: { title, description, url: comparePath(a?.slug, b?.slug), type: "website", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [SOCIAL_IMAGE] },
   };
 }
 
