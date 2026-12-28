@@ -7,7 +7,7 @@ Pipeline de datos de Termómetro Urbano Tucumán.
 2. Agrega los valores en una grilla hexagonal H3 (resolución 9, ~0,1 km² por celda).
 3. Asigna a cada hexágono el barrio más cercano (nodos place=* de OpenStreetMap).
 4. Exporta a ../web/public/data:
-   - lst_<año>.png      capa térmica coloreada por año
+   - lst_<año>.webp     capa térmica coloreada por año
    - hexes.json         valores por hexágono (LST por año, NDVI, anomalía, tendencia, prioridad)
    - barrios.json       resumen por barrio para el buscador
    - meta.json          límites, años, escala de color y medianas de la ciudad
@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sys
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -184,6 +185,26 @@ def normalize(name: str) -> str:
         if s.startswith(prefix):
             s = s[len(prefix):]
     return " ".join(s.split())
+
+
+def assign_slugs(barrios: list[dict]):
+    """Identificador público de cada barrio, usado en las URLs (/barrio/<slug>).
+
+    Sale del nombre y no del orden de OpenStreetMap, para que un enlace compartido siga
+    funcionando al regenerar los datos. Si dos nombres coinciden, el segundo suma su localidad."""
+    used: set[str] = set()
+    for b in sorted(barrios, key=lambda b: (b["name"], b["lat"], b["lon"])):
+        base = re.sub(r"[^a-z0-9]+", "-", normalize(b["name"])).strip("-") or "barrio"
+        slug = base
+        if slug in used:
+            suffix = re.sub(r"[^a-z0-9]+", "-", normalize(b["town"] or "localidad")).strip("-")
+            base = slug = f"{base}-{suffix}"
+        k = 2
+        while slug in used:
+            slug = f"{base}-{k}"
+            k += 1
+        used.add(slug)
+        b["slug"] = slug
 
 
 def fetch_places() -> list[dict]:
@@ -459,6 +480,7 @@ def main():
     barrios.sort(key=lambda b: -b["t"])
     for rank, b in enumerate((b for b in barrios if b["kind"] == "barrio"), 1):
         b["rank"] = rank
+    assign_slugs(barrios)
 
     meta = {
         "bounds": [WEST, SOUTH, EAST, NORTH],

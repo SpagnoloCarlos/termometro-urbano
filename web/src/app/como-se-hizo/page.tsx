@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
-import { AUTHOR, SITE_NAME, SITE_URL } from "@/lib/site";
+import { AUTHOR, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
 import { coolest, hottest, meta, totalScenes } from "@/lib/static-data";
 import { cssGradient, fmt } from "@/lib/thermal";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/como-se-hizo" },
-  openGraph: { title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, url: "/como-se-hizo", type: "article" },
+  openGraph: { title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, url: "/como-se-hizo", type: "article", images: [SOCIAL_IMAGE] },
 };
 
 const first = meta.years[0];
@@ -39,7 +39,11 @@ function RankTable({ caption, rows }: { caption: string; rows: typeof hottest })
       <tbody className="divide-y divide-line border-y border-line">
         {rows.map((b) => (
           <tr key={b.id}>
-            <td className="py-1.5 pr-3">{b.name}</td>
+            <td className="py-1.5 pr-3">
+              <Link href={`/barrio/${b.slug}`} className="underline decoration-line underline-offset-4 hover:decoration-heat">
+                {b.name}
+              </Link>
+            </td>
             <td className="py-1.5 text-right font-display text-lg font-semibold tabular-nums">{fmt(b.t)}°</td>
           </tr>
         ))}

@@ -57,7 +57,7 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 - **Año:** `year` en los componentes es un índice en `meta.years`, no el año; `null` significa promedio de los veranos recientes (`meta.recent`). El verano N va de diciembre de N-1 a febrero de N.
 - **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Los rankings filtran `kind === "barrio" && hx >= 3`.
 - **Asignación de hexágonos:** `hex.b` es el barrio más cercano a menos de 1,5 km, mientras que los promedios de cada barrio usan 0,8 km (o un anillo alrededor del nodo si es chico). Lo resaltado en el mapa puede no coincidir con los hexágonos promediados.
-- Los ids de barrio dependen del orden de los resultados de OpenStreetMap, por lo que pueden cambiar con `--refresh`. No usarlos como identificadores permanentes.
+- Los `id` de barrio dependen del orden de los resultados de OpenStreetMap y pueden cambiar con `--refresh`: son solo para cruzar `barrios.json` con `hexes.json`. El identificador público es `slug`, que sale del nombre (`assign_slugs()` en `build.py`) y se usa en las URLs.
 - `hexes.json` contiene solo la mancha urbana; el resto del territorio se ve en el raster.
 - Si cambia la metodología en `build.py`, actualizar los textos de `web/src/app/como-se-hizo/page.tsx`: los umbrales y criterios están escritos ahí en prosa.
 
@@ -68,6 +68,12 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 ## Arquitectura de la interfaz
 
 `components/Experience.tsx` es el dueño de todo el estado compartido (modo, año, barrio seleccionado, hover, foco de cámara) y lo pasa por props; el resto de los componentes no comparte estado entre sí. `ThermalMap` se carga con `dynamic` y `ssr: false` porque depende de WebGL.
+
+El barrio, el verano y la vista se reflejan en la URL (`/?barrio=centro&verano=2020&vista=plantar`, ver `lib/url-state.ts`). La URL se lee al cargar los datos y se escribe desde `selectBarrio`, `setYear` y `setMode` de `Experience`: cambiar ese estado siempre por esas funciones. No usar `useSearchParams` ahí, porque sacaría el texto de portada del HTML prerenderizado.
+
+Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desmontarla: el estado se conserva y los efectos corren de nuevo al volver. deck.gl no sobrevive a eso, por lo que `Experience` descarta `data` al ocultarse para que el mapa se monte desde cero.
+
+`/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error con `noindex`, pero responde 200. Las páginas que definen su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
 
 En `ThermalMap.tsx`:
 

@@ -22,4 +22,17 @@ export const intro: Intro = {
 
 export const hottest = ranked.slice(0, 8);
 export const coolest = ranked.slice(-8).reverse();
+const bySlug = new Map(barrios.map((b) => [b.slug, b]));
+export const barrioBySlug = (slug: string) => bySlug.get(slug);
+
+/** Barrios más cercanos, en línea recta entre sus centros. */
+export function neighbors(barrio: Barrio, count: number): Barrio[] {
+  const lonScale = Math.cos((barrio.lat * Math.PI) / 180);
+  const dist = (b: Barrio) => Math.hypot((b.lon - barrio.lon) * lonScale, b.lat - barrio.lat);
+  return barrios
+    .filter((b) => b.kind === "barrio" && b.id !== barrio.id)
+    .sort((a, b) => dist(a) - dist(b))
+    .slice(0, count);
+}
+
 export const totalScenes = Object.values(meta.scenes).reduce((a, b) => a + b, 0);

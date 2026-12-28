@@ -6,7 +6,9 @@ import { gridDisk, latLngToCell } from "h3-js";
 import Link from "next/link";
 import { hexValue, loadThermalData, type Intro, type ThermalData } from "@/lib/thermal";
 import type { HoverInfo, ViewMode } from "./ThermalMap";
+import { patchMapUrl, readMapState } from "@/lib/url-state";
 import Search from "./Search";
+import LocateButton from "./LocateButton";
 import BarrioCard from "./BarrioCard";
 import Legend from "./Legend";
 import Tooltip from "./Tooltip";
@@ -21,24 +23,56 @@ export default function Experience({ intro }: { intro: Intro }) {
   const [data, setData] = useState<ThermalData | null>(null);
   const [error, setError] = useState(false);
   const [introDone, setIntroDone] = useState(false);
-  const [mode, setMode] = useState<ViewMode>("hex");
+  const [mode, setModeState] = useState<ViewMode>("hex");
   const [hover, setHover] = useState<HoverInfo>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [year, setYear] = useState<number | null>(null);
+  const [year, setYearState] = useState<number | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [focus, setFocus] = useState<{ lon: number; lat: number; key: number } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    // Este efecto también corre al volver desde otra página (Next conserva el estado oculto),
+    // y en ese caso la URL manda sobre lo que hubiera quedado seleccionado.
     loadThermalData()
-      .then(setData)
-      .catch(() => setError(true));
+      .then((d) => {
+        if (cancelled) return;
+        const state = readMapState(window.location.search, d);
+        const b = state.selected !== null ? d.barrioById.get(state.selected) : undefined;
+        setData(d);
+        setModeState(state.mode);
+        setYearState(state.year);
+        setSelected(state.selected);
+        setFocus(b ? { lon: b.lon, lat: b.lat, key: Date.now() } : null);
+      })
+      .catch(() => !cancelled && setError(true));
+    return () => {
+      cancelled = true;
+      // Al ocultarse la página se desmonta el mapa: deck.gl no se recupera si MapLibre recrea su contexto WebGL
+      setData(null);
+      setIntroDone(false);
+      setHover(null);
+    };
   }, []);
+
+  const setMode = useCallback((m: ViewMode) => {
+    setModeState(m);
+    patchMapUrl({ vista: m });
+  }, []);
+
+  const setYear = useCallback(
+    (y: number | null) => {
+      setYearState(y);
+      patchMapUrl({ verano: y === null || !data ? null : data.meta.years[y] });
+    },
+    [data],
+  );
 
   const selectBarrio = useCallback(
     (id: number | null, fly = true) => {
       setSelected(id);
-      if (id === null || !data) return;
-      const b = data.barrioById.get(id);
+      const b = id !== null ? data?.barrioById.get(id) : undefined;
+      patchMapUrl({ barrio: b?.slug ?? null });
       if (b && fly) setFocus({ lon: b.lon, lat: b.lat, key: Date.now() });
     },
     [data],
@@ -47,10 +81,10 @@ export default function Experience({ intro }: { intro: Intro }) {
   const handleIntroDone = useCallback(() => setIntroDone(true), []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && selectBarrio(null);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [selectBarrio]);
 
   const barrio = selected !== null && data ? data.barrioById.get(selected) : undefined;
 
@@ -90,8 +124,18 @@ export default function Experience({ intro }: { intro: Intro }) {
           <HeatToday />
         </div>
         {data && (
-          <div className="pointer-events-auto w-full sm:w-80">
-            <Search barrios={data.barrios} onSelect={(id) => selectBarrio(id)} />
+          <div className="pointer-events-auto relative flex w-full gap-2 sm:w-96">
+            <div className="min-w-0 flex-1">
+              <Search barrios={data.barrios} onSelect={(id) => selectBarrio(id)} />
+            </div>
+            <LocateButton
+              data={data}
+              onBarrio={(id) => selectBarrio(id)}
+              onPoint={(lat, lon) => {
+                selectBarrio(null);
+                setFocus({ lat, lon, key: Date.now() });
+              }}
+            />
           </div>
         )}
       </header>
@@ -134,7 +178,7 @@ export default function Experience({ intro }: { intro: Intro }) {
         >
           <section className="pointer-events-auto w-full sm:max-w-md">
             {barrio && data ? (
-              <BarrioCard barrio={barrio} data={data} onClose={() => setSelected(null)} />
+              <BarrioCard barrio={barrio} data={data} onClose={() => selectBarrio(null)} />
             ) : mode === "plant" && data ? (
               <PlantPanel data={data} onSelect={(id) => selectBarrio(id)} />
             ) : (

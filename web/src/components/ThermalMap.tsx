@@ -55,6 +55,20 @@ function tintBasemap(map: MapLibreMap) {
   }
 }
 
+/** Cámara para mirar un barrio de cerca. */
+function focusCamera(focus: { lon: number; lat: number }) {
+  const narrow = window.innerWidth < 640;
+  return {
+    center: [focus.lon, focus.lat] as [number, number],
+    zoom: narrow ? 12.8 : 13.3,
+    pitch: 52,
+    // En mobile la ficha ocupa la mitad de abajo y el buscador la parte de arriba: centrar el barrio en lo que queda.
+    // Siempre un objeto completo: MapLibre lee padding.top aunque el valor sea undefined.
+    padding: { top: narrow ? 130 : 0, bottom: narrow ? window.innerHeight * 0.5 : 0, left: 0, right: 0 },
+    bearing: -16,
+  };
+}
+
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
 export default function ThermalMap({ data, mode, highlight, year, focus, onHover, onPickBarrio, onIntroDone }: Props) {
@@ -91,7 +105,8 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
 
     // En pantallas angostas se aleja la cámara para que entre toda la mancha urbana
     const narrow = window.innerWidth < 640;
-    const target = { pitch: narrow ? 45 : 52, bearing: -16, zoom: narrow ? 10.6 : 11.7 };
+    // Si ya hay un barrio elegido (enlace compartido), la entrada termina en ese barrio
+    const target = focus ? focusCamera(focus) : { pitch: narrow ? 45 : 52, bearing: -16, zoom: narrow ? 10.6 : 11.7 };
     if (reducedMotion) {
       map.jumpTo(target);
       setProgress(1);
@@ -109,19 +124,12 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [reducedMotion, onIntroDone]);
+  }, [focus, reducedMotion, onIntroDone]);
 
   useEffect(() => {
     if (!focus) return;
-    const narrow = window.innerWidth < 640;
     mapRef.current?.flyTo({
-      center: [focus.lon, focus.lat],
-      zoom: narrow ? 12.8 : 13.3,
-      pitch: 52,
-      // En mobile la ficha ocupa la mitad de abajo: centrar el barrio en la mitad de arriba.
-      // Siempre un objeto completo: MapLibre lee padding.top aunque el valor sea undefined.
-      padding: { top: 0, bottom: narrow ? window.innerHeight * 0.5 : 0, left: 0, right: 0 },
-      bearing: -16,
+      ...focusCamera(focus),
       duration: reducedMotion ? 0 : 2200,
       essential: true,
     });

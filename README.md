@@ -6,7 +6,9 @@ Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de c
 
 ## Qué se puede hacer
 
-- Buscar un barrio o localidad y ver su temperatura de superficie, su vegetación y cómo cambió año a año.
+- Buscar un barrio o localidad, o usar tu ubicación, y ver su temperatura de superficie, su vegetación y cómo cambió año a año.
+- Abrir la página de cada barrio, con sus datos verano por verano y sus vecinos.
+- Compartir un enlace al mapa con el barrio, el verano y la vista elegidos.
 - Recorrer los veranos con la línea de tiempo y comparar dos años lado a lado.
 - Ver **dónde plantar**: los barrios donde más falta hace arbolado (mucho calor y poca vegetación).
 - Consultar el pronóstico de hoy con el nivel de riesgo por calor.

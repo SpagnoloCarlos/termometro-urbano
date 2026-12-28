@@ -9,7 +9,8 @@ export type Hex = {
 };
 
 export type Barrio = {
-  id: number;
+  id: number; // cambia al regenerar los datos; para enlaces usar slug
+  slug: string;
   name: string;
   kind: "barrio" | "localidad";
   r?: number; // radio en anillos H3 (solo localidades)
@@ -130,6 +131,15 @@ export function plantColor(p: number): [number, number, number] {
 
 export function stopsGradient(stops: [number, [number, number, number]][], direction = "to top"): string {
   return `linear-gradient(${direction}, ${stops.map(([p, c]) => `rgb(${c.join(" ")}) ${Math.round(p * 100)}%`).join(", ")})`;
+}
+
+/** Descripción de la vegetación según el NDVI. */
+export function greenLabel(n: number | null) {
+  if (n === null) return "Sin dato";
+  if (n < 0.2) return "Muy poco";
+  if (n < 0.35) return "Poco";
+  if (n < 0.5) return "Moderado";
+  return "Mucho";
 }
 
 export const HEX_KM2 = 0.105; // superficie de un hexágono H3 resolución 9

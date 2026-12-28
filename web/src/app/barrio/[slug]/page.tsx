@@ -1,0 +1,175 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import History from "@/components/History";
+import JsonLd from "@/components/JsonLd";
+import { SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
+import { barrioBySlug, barrios, meta, neighbors } from "@/lib/static-data";
+import { cssGradient, fmt, greenLabel, HEX_KM2, signed, type Barrio } from "@/lib/thermal";
+
+const recentLabel = `${meta.recent[0]} a ${meta.recent[meta.recent.length - 1]}`;
+
+export function generateStaticParams() {
+  return barrios.map((b) => ({ slug: b.slug }));
+}
+
+/** Diferencia con la mediana urbana, en palabras. */
+function versusCity(b: Barrio) {
+  if (b.a === 0) return "igual que lo típico en la ciudad";
+  return `${fmt(Math.abs(b.a))} °C ${b.a > 0 ? "más caliente" : "más fresco"} que lo típico en la ciudad`;
+}
+
+const placeName = (b: Barrio) => (b.town && b.town !== b.name ? `${b.name}, ${b.town}` : b.name);
+
+export async function generateMetadata({ params }: PageProps<"/barrio/[slug]">): Promise<Metadata> {
+  const b = barrioBySlug((await params).slug);
+  if (!b) return {};
+  const title = `Calor en ${placeName(b)}: ${fmt(b.t)} °C en el suelo`;
+  const description =
+    `En verano, el suelo de ${placeName(b)} llega a ${fmt(b.t)} °C: ${versusCity(b)}. ` +
+    `Vegetación, evolución de ${meta.years.length} veranos y barrios vecinos, con datos satelitales.`;
+  const url = `/barrio/${b.slug}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url,
+      type: "article",
+      locale: "es_AR",
+      siteName: SITE_NAME,
+      images: [SOCIAL_IMAGE],
+    },
+    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: [SOCIAL_IMAGE] },
+  };
+}
+
+function H2({ children }: { children: React.ReactNode }) {
+  return <h2 className="mt-12 font-display text-3xl font-bold leading-tight">{children}</h2>;
+}
+
+function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <div>
+      <dt className="text-sm text-mist">{label}</dt>
+      <dd className="font-display text-2xl font-semibold tabular-nums">
+        {value} {unit && <span className="text-base font-normal text-mist">{unit}</span>}
+      </dd>
+    </div>
+  );
+}
+
+export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">) {
+  const barrio = barrioBySlug((await params).slug);
+  if (!barrio) notFound();
+  const isTown = barrio.kind === "localidad";
+
+  return (
+    <div className="min-h-full bg-night">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: `Calor en ${placeName(barrio)}`,
+          url: `${SITE_URL}/barrio/${barrio.slug}`,
+          inLanguage: "es-AR",
+          isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+          about: {
+            "@type": "Place",
+            name: `${placeName(barrio)}, Tucumán, Argentina`,
+            geo: { "@type": "GeoCoordinates", latitude: barrio.lat, longitude: barrio.lon },
+          },
+        }}
+      />
+      <div aria-hidden className="h-1.5 w-full" style={{ background: cssGradient(meta, "to right") }} />
+
+      <main className="mx-auto max-w-[42rem] px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+        <Link href="/" className="text-sm text-mist underline decoration-line underline-offset-4 hover:text-ash">
+          Volver al mapa
+        </Link>
+
+        <h1 className="mt-6 font-display text-5xl font-bold leading-[0.95] text-balance sm:text-6xl">{barrio.name}</h1>
+        <p className="mt-2 text-mist">{isTown ? "Localidad del Gran San Miguel de Tucumán" : barrio.town}</p>
+
+        <p className="mt-8 font-display text-8xl font-bold leading-[0.8] tabular-nums">{fmt(barrio.t)}°</p>
+        <p className="mt-4 text-lg leading-relaxed text-ash/90">
+          Es la temperatura que alcanza el suelo en una mañana despejada de verano: {versusCity(barrio)}.
+        </p>
+        <Link
+          href={`/?barrio=${barrio.slug}`}
+          className="mt-5 inline-block rounded-full bg-ash px-5 py-2.5 font-medium text-night transition-colors hover:bg-heat"
+        >
+          Ver en el mapa
+        </Link>
+
+        <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-6 sm:grid-cols-4">
+          {barrio.rank && <Stat label="Puesto por calor" value={String(barrio.rank)} unit={`de ${meta.barrioCount}`} />}
+          <Stat label="Vegetación" value={greenLabel(barrio.n)} />
+          {barrio.p !== null && <Stat label="Prioridad de arbolado" value={String(barrio.p)} unit="de 100" />}
+          <Stat label="Zona analizada" value={fmt(barrio.hx * HEX_KM2)} unit="km²" />
+        </dl>
+
+        <H2>Verano por verano</H2>
+        {barrio.tr !== null && (
+          <p className="mt-4 leading-[1.7] text-ash/90">
+            {Math.abs(barrio.tr) < 0.5
+              ? "Su temperatura se mantuvo estable frente al resto de la ciudad."
+              : `${barrio.tr > 0 ? "Se calentó" : "Se refrescó"} ${fmt(Math.abs(barrio.tr))} °C por década frente al resto de la ciudad.`}{" "}
+            Parte de la diferencia entre un verano y otro se debe al clima de cada año, por eso conviene mirarla contra la
+            ciudad.
+          </p>
+        )}
+        <History barrio={barrio} meta={meta} />
+        <table className="mt-6 w-full text-sm">
+          <thead>
+            <tr className="text-mist">
+              <th scope="col" className="pb-2 text-left font-normal">Verano</th>
+              <th scope="col" className="pb-2 text-right font-normal">{isTown ? "Localidad" : "Barrio"}</th>
+              <th scope="col" className="pb-2 text-right font-normal">Ciudad</th>
+              <th scope="col" className="pb-2 text-right font-normal">Diferencia</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line border-y border-line tabular-nums">
+            {meta.years.map((year, i) => {
+              const value = barrio.y[i];
+              const city = meta.cityMedian[String(year)];
+              return (
+                <tr key={year}>
+                  <th scope="row" className="py-1.5 text-left font-normal">{year}</th>
+                  <td className="py-1.5 text-right">{value === null ? "Sin dato" : `${fmt(value)}°`}</td>
+                  <td className="py-1.5 text-right text-mist">{fmt(city)}°</td>
+                  <td className="py-1.5 text-right">{value === null ? "-" : `${signed(value - city)}°`}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        <H2>{isTown ? "Barrios de la zona" : "Barrios vecinos"}</H2>
+        <ul className="mt-4 divide-y divide-line border-y border-line">
+          {neighbors(barrio, 6).map((b) => (
+            <li key={b.id}>
+              <Link href={`/barrio/${b.slug}`} className="flex items-baseline justify-between gap-3 py-2 transition-colors hover:text-heat">
+                <span>
+                  {b.name}
+                  {b.town && b.town !== barrio.town && b.town !== b.name && <span className="ml-2 text-xs text-mist">{b.town}</span>}
+                </span>
+                <span className="font-display text-lg font-semibold tabular-nums">{fmt(b.t)}°</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <p className="mt-10 text-sm leading-relaxed text-mist">
+          Temperatura de superficie medida por los satélites Landsat, promedio de los veranos {recentLabel}. No es la
+          temperatura del aire. Los límites de los barrios son aproximados.{" "}
+          <Link href="/como-se-hizo" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
+            Cómo se hizo
+          </Link>
+        </p>
+      </main>
+    </div>
+  );
+}

@@ -8,4 +8,12 @@ export const SITE_DESCRIPTION =
   "Mapa térmico del Gran San Miguel de Tucumán hecho con 13 veranos de imágenes satelitales Landsat. " +
   "Buscá tu barrio, mirá cuánto calor acumula, cómo cambió desde 2014 y dónde conviene plantar árboles.";
 
+// Las páginas que definen su propio openGraph no heredan la imagen de app/opengraph-image.jpg
+export const SOCIAL_IMAGE = {
+  url: "/opengraph-image.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Mapa 3D del Gran Tucumán con hexágonos coloreados según la temperatura del suelo en verano.",
+};
+
 export const AUTHOR = { name: "Carlos Spagnolo", url: "https://carlos-spagnolo.vercel.app/" };
