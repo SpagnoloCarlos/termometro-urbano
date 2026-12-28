@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { hexValue, normalize, plantColor, signed, thermalColor, versusCity, type Barrio, type Hex, type Meta } from "@/lib/thermal";
+
+const meta = {
+  years: [2014, 2015],
+  recentMedian: 41,
+  cityMedian: { "2014": 40, "2015": 36 },
+  lstRange: [20, 60],
+  palette: [
+    [0, [0, 0, 0]],
+    [0.5, [100, 100, 100]],
+    [1, [200, 0, 0]],
+  ],
+} as unknown as Meta;
+const hex = { h: "", t: 45, y: [44, null], p: null, b: null } as Hex;
+
+describe("hexValue", () => {
+  it("sin año devuelve el promedio reciente", () => expect(hexValue(hex, null, meta)).toBe(45));
+  it("ajusta por el clima del verano elegido", () => expect(hexValue(hex, 0, meta)).toBe(45)); // 44 - 40 + 41
+  it("sin dato en ese verano usa el promedio reciente", () => expect(hexValue(hex, 1, meta)).toBe(45));
+  it("no confunde un verano fresco con un cambio de la ciudad", () => {
+    expect(hexValue({ ...hex, y: [44, 40] }, 1, meta)).toBe(45); // 4 °C sobre la mediana en ambos veranos
+    expect(hexValue({ ...hex, y: [44, 42] }, 1, meta)).toBe(47);
+  });
+});
+
+describe("colores", () => {
+  it("interpola entre los puntos de la paleta", () => {
+    expect(thermalColor(30, meta)).toEqual([50, 50, 50]);
+    expect(thermalColor(50, meta)).toEqual([150, 50, 50]);
+  });
+  it("no se sale de los extremos", () => {
+    expect(thermalColor(-10, meta)).toEqual([0, 0, 0]);
+    expect(thermalColor(90, meta)).toEqual([200, 0, 0]);
+    expect(plantColor(150)).toEqual(plantColor(100));
+  });
+});
+
+describe("textos", () => {
+  it("muestra el signo solo si no redondea a cero", () => {
+    expect(signed(1.25)).toBe("+1,3");
+    expect(signed(-2)).toBe("−2,0");
+    expect(signed(-0.04)).toBe("0,0");
+    expect(signed(0.04)).toBe("0,0");
+  });
+  it("compara con la ciudad", () => {
+    expect(versusCity({ a: 6.1 } as Barrio)).toContain("6,1 °C más caliente");
+    expect(versusCity({ a: -0.6 } as Barrio)).toContain("0,6 °C más fresco");
+    expect(versusCity({ a: 0 } as Barrio)).toContain("igual");
+  });
+  it("busca sin tildes, mayúsculas ni el prefijo Barrio", () => {
+    expect(normalize("Barrio Las Marías")).toBe("las marias");
+    expect(normalize("  Tafí Viejo ")).toBe("tafi viejo");
+  });
+});

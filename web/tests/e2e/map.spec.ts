@@ -1,0 +1,97 @@
+import { expect, test as base, type Page } from "@playwright/test";
+
+// Sin servicios externos: el mapa base y el pronóstico se reemplazan por respuestas fijas.
+// Cualquier error de JavaScript en la página hace fallar el test.
+const test = base.extend<{ page: Page }>({
+  page: async ({ page }, provide) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("https://basemaps.cartocdn.com/**", (route) =>
+      route.fulfill({
+        json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#000" } }] },
+      }),
+    );
+    await page.route("https://api.open-meteo.com/**", (route) => route.abort());
+    await provide(page);
+    expect(errors).toEqual([]);
+  },
+});
+
+/** Proporción de píxeles cálidos en la franja central del mapa, donde no hay paneles. */
+async function warmPixels(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const clip = { x: width * 0.35, y: height * 0.24, width: width * 0.4, height: height * 0.18 };
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    let warm = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] > 150) warm++;
+    return warm / (px.length / 4);
+  }, png);
+}
+
+const expectMapDrawn = (page: Page) => expect.poll(() => warmPixels(page), { timeout: 30_000 }).toBeGreaterThan(0.3);
+const card = (page: Page) => page.getByRole("article");
+
+test("un enlace compartido abre el barrio y el verano elegidos", async ({ page }) => {
+  await page.goto("/?barrio=centro&verano=2020");
+  await expect(card(page).getByRole("heading", { name: "Centro" })).toBeVisible();
+  await expect(page.locator(".timeline")).toHaveValue("6");
+  await expectMapDrawn(page);
+});
+
+test("el mapa se vuelve a dibujar al ir a un barrio y volver", async ({ page }) => {
+  await page.goto("/?barrio=centro");
+  await expectMapDrawn(page);
+  await card(page).getByRole("link", { name: "Ver todos los datos" }).click();
+  await expect(page).toHaveURL("/barrio/centro");
+  await page.getByRole("link", { name: "Ver en el mapa" }).click();
+  await expect(page).toHaveURL("/?barrio=centro");
+  await expect(card(page).getByRole("heading", { name: "Centro" })).toBeVisible();
+  await expectMapDrawn(page);
+});
+
+test("buscar un barrio lo selecciona y actualiza la URL", async ({ page }) => {
+  await page.goto("/");
+  await expectMapDrawn(page);
+  await page.getByRole("combobox", { name: "Buscar un barrio" }).fill("villa luj");
+  await page.getByRole("option", { name: /Villa Luján/ }).click();
+  await expect(card(page).getByRole("heading", { name: "Villa Luján" })).toBeVisible();
+  await expect(page).toHaveURL("/?barrio=villa-lujan");
+  await expectMapDrawn(page);
+  await page.getByRole("button", { name: "Cerrar ficha del barrio" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("mi ubicación encuentra el barrio", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -26.8283, longitude: -65.20534 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Usar mi ubicación" }).click();
+  await expect(card(page).getByRole("heading", { name: "Centro" })).toBeVisible();
+});
+
+test("el ranking filtra sin cambiar el puesto", async ({ page }) => {
+  await page.goto("/barrios");
+  const table = page.getByRole("table").first();
+  await expect(table.getByRole("row").nth(1)).toContainText("Centro");
+  await page.getByRole("searchbox").fill("yerba buena");
+  await expect(page.getByRole("status")).toContainText(/^\d+ de \d+ barrios$/);
+  await expect(table.getByRole("row").nth(1).getByRole("cell").first()).not.toHaveText("1");
+});
+
+test("un barrio unido con otro redirige a su página actual", async ({ page }) => {
+  await page.goto("/barrio/vial-1");
+  await expect(page).toHaveURL("/barrio/vial-i");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vial I");
+});
+
+test("cada barrio tiene su imagen para redes", async ({ page, request }) => {
+  await page.goto("/barrio/centro");
+  const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
+  const response = await request.get(image.pathname + image.search);
+  expect(response.headers()["content-type"]).toBe("image/png");
+});

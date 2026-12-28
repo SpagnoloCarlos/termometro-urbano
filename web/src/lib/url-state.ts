@@ -1,4 +1,5 @@
 // Estado del mapa en la URL, para poder compartirlo: /?barrio=centro&verano=2020&vista=plantar
+import barrioRedirects from "./barrio-redirects.json";
 import type { ThermalData } from "./thermal";
 import type { ViewMode } from "@/components/ThermalMap";
 
@@ -9,7 +10,8 @@ export type MapState = { selected: number | null; year: number | null; mode: Vie
 /** Lee el estado de la URL. Los valores que no existen en los datos se ignoran. */
 export function readMapState(search: string, data: ThermalData): MapState {
   const params = new URLSearchParams(search);
-  const slug = params.get("barrio");
+  const requested = params.get("barrio");
+  const slug = requested && ((barrioRedirects as Record<string, string>)[requested] ?? requested);
   const yearIdx = data.meta.years.indexOf(Number(params.get("verano")));
   const view = params.get("vista");
   const mode = (Object.keys(VIEW_PARAM) as ViewMode[]).find((m) => VIEW_PARAM[m] !== null && VIEW_PARAM[m] === view);
