@@ -12,7 +12,7 @@ export const meta = metaJson as unknown as Meta & {
 
 export const barrios = barriosJson as unknown as Barrio[];
 
-const ranked = barrios.filter((b) => b.kind === "barrio" && b.hx >= 3).sort((a, b) => b.t - a.t);
+const ranked = barrios.filter((b) => b.rank !== undefined).sort((a, b) => b.t - a.t);
 
 export const intro: Intro = {
   hot: { name: ranked[0].name, t: ranked[0].t },

@@ -31,7 +31,11 @@ python -m venv .venv
 
 La primera corrida descarga cerca de 200 escenas y es lenta. El pipeline no tiene tests propios: `web/tests/unit/data.test.ts` controla los archivos que genera, así que después de regenerar datos hay que correr `npm test`.
 
-La primera vez, Playwright necesita `npx playwright install chromium`. Los tests de navegador reemplazan el mapa base y el pronóstico por respuestas fijas. GitHub Actions corre todo en cada push a `master` y en cada pull request, pero no frena el deploy de Vercel.
+La primera vez, Playwright necesita `npx playwright install chromium`. Los tests de navegador reemplazan el mapa base y el pronóstico por respuestas fijas.
+
+## Flujo de trabajo
+
+La rama principal es `master` y cada push ahí se publica solo en producción (Vercel), aunque fallen los controles. Por eso los cambios van en una rama con pull request: GitHub Actions corre lint, tests, build y navegador (`.github/workflows/ci.yml`), y Vercel arma un preview. Mergear con rebase (`gh pr merge --rebase --delete-branch`) cuando los controles estén en verde, y después verificar el sitio publicado.
 
 Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e imágenes para redes; el valor por defecto está en `web/src/lib/site.ts`).
 
@@ -61,7 +65,7 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 
 - **Ajuste climático:** las imágenes `lst_<año>` ya vienen ajustadas (LST - mediana urbana del año + mediana reciente), pero las series `y` de los JSON son valores crudos. Para mostrar un hexágono en un año dado usar `hexValue()`, que aplica el mismo ajuste. `BarrioCard` compara a propósito la serie cruda del barrio con la mediana cruda de la ciudad.
 - **Año:** `year` en los componentes es un índice en `meta.years`, no el año; `null` significa promedio de los veranos recientes (`meta.recent`). El verano N va de diciembre de N-1 a febrero de N.
-- **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Los rankings filtran `kind === "barrio" && hx >= 3`.
+- **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Tampoco lo tienen los barrios con menos de `MIN_RANK_HEXES` hexágonos ni los que no tienen ninguno en la mancha urbana (`p` nulo): muestran su dato, pero sin puesto. Para armar rankings, filtrar por `rank !== undefined`.
 - **Asignación de hexágonos:** `hex.b` es el barrio más cercano a menos de 1,5 km, mientras que los promedios de cada barrio usan 0,8 km (o un anillo alrededor del nodo si es chico). Lo resaltado en el mapa puede no coincidir con los hexágonos promediados.
 - Los `id` de barrio dependen del orden de los resultados de OpenStreetMap y pueden cambiar con `--refresh`: son solo para cruzar `barrios.json` con `hexes.json`. El identificador público es `slug`, que sale del nombre (`assign_slugs()` en `build.py`) y se usa en las URLs. Para corregir cómo se muestra un nombre, usar `NAME_FIXES` en `build.py`, no editar el JSON. Un `slug` publicado no se puede perder: si desaparece, agregar la redirección en `web/src/lib/barrio-redirects.json`; los nuevos se suman a `web/tests/unit/published-slugs.json`. Los barrios repetidos en OpenStreetMap se quitan con `DUPLICATES`.
 - `hexes.json` contiene solo la mancha urbana; el resto del territorio se ve en el raster.

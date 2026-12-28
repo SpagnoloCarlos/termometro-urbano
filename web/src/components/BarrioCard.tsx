@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { fmt, greenLabel, signed, type Barrio, type ThermalData } from "@/lib/thermal";
+import { fmt, greenLabel, HEX_KM2, signed, type Barrio, type ThermalData } from "@/lib/thermal";
 import History from "./History";
 import ShareButton from "./ShareButton";
 
 type Props = { barrio: Barrio; data: ThermalData; onClose: () => void };
 
 export default function BarrioCard({ barrio, data, onClose }: Props) {
-  const total = data.meta.barrioCount;
+  const total = data.meta.rankedCount;
   const hotter = barrio.a >= 0;
   return (
     <article className="relative rounded-2xl border border-line bg-panel/90 p-4 backdrop-blur-md sm:p-6">
@@ -45,7 +45,7 @@ export default function BarrioCard({ barrio, data, onClose }: Props) {
             <>
               <dt className="text-mist">Zona analizada</dt>
               <dd className="font-display text-xl font-semibold tabular-nums">
-                {fmt(barrio.hx * 0.105, 0)} <span className="text-base font-normal text-mist">km²</span>
+                {fmt(barrio.hx * HEX_KM2, barrio.kind === "localidad" ? 0 : 1)} <span className="text-base font-normal text-mist">km²</span>
               </dd>
             </>
           )}

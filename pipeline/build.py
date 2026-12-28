@@ -48,6 +48,7 @@ YEARS = list(range(2014, 2027))  # año = verano que termina en febrero de ese a
 RECENT = [2024, 2025, 2026]  # ventana para el "estado actual"
 MAX_CLOUD = 60
 H3_RES = 9
+MIN_RANK_HEXES = 3  # con menos hexágonos el promedio es poco confiable: el barrio no entra en el ranking
 LST_RANGE = (26.0, 52.0)  # rango de la escala de color en °C
 
 ROOT = Path(__file__).parent
@@ -508,7 +509,9 @@ def main():
             barrios.append(summary(10000 + k, p, idx, "localidad", None, TOWN_RING))
 
     barrios.sort(key=lambda b: -b["t"])
-    for rank, b in enumerate((b for b in barrios if b["kind"] == "barrio"), 1):
+    # Sin prioridad de arbolado = sin ningún hexágono en la mancha urbana: el dato es del campo que rodea al barrio
+    ranked = [b for b in barrios if b["kind"] == "barrio" and b["hx"] >= MIN_RANK_HEXES and b["p"] is not None]
+    for rank, b in enumerate(ranked, 1):
         b["rank"] = rank
     assign_slugs(barrios)
 
@@ -526,6 +529,7 @@ def main():
         "scenes": {str(y): int(comps[y]["count"].max()) for y in YEARS},
         "acquisitionLocalTime": "11:15",
         "barrioCount": sum(b["kind"] == "barrio" for b in barrios),
+        "rankedCount": len(ranked),
         "source": "Landsat 8/9 Collection 2 Level-2 (USGS) via Microsoft Planetary Computer; barrios: OpenStreetMap",
     }
 

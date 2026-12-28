@@ -21,9 +21,19 @@ export const metadata: Metadata = {
 
 // Solo los campos que usa la tabla, para no mandar al navegador las series por año
 const rowsOf = (kind: Barrio["kind"]): RankingRow[] =>
-  barrios.filter((b) => b.kind === kind).map(({ slug, name, town, t, n, tr, p }) => ({ slug, name, town, t, n, tr, p }));
+  barrios.filter((b) => b.kind === kind).map(({ slug, name, town, t, n, tr, p, rank }) => ({
+    slug,
+    name,
+    town,
+    t,
+    n,
+    tr,
+    p,
+    unranked: kind === "barrio" && rank === undefined,
+  }));
 
 const barrioRows = rowsOf("barrio");
+const rankedRows = barrioRows.filter((b) => !b.unranked);
 const townRows = rowsOf("localidad");
 
 export default function Ranking() {
@@ -36,9 +46,9 @@ export default function Ranking() {
           name: TITLE,
           description: DESCRIPTION,
           url: `${SITE_URL}/barrios`,
-          numberOfItems: barrioRows.length,
+          numberOfItems: rankedRows.length,
           itemListOrder: "https://schema.org/ItemListOrderDescending",
-          itemListElement: barrioRows.map((b, i) => ({
+          itemListElement: rankedRows.map((b, i) => ({
             "@type": "ListItem",
             position: i + 1,
             name: b.name,
@@ -78,7 +88,8 @@ export default function Ranking() {
           </p>
           <p>
             Los límites de los barrios son aproximados: una diferencia de pocas décimas o de pocos puestos no es
-            significativa.{" "}
+            significativa. Al final, y sin puesto, hay {barrioRows.length - rankedRows.length} barrios que no se pueden
+            comparar bien: son muy chicos para el detalle del satélite o están rodeados de campo, fuera de la mancha urbana.{" "}
             <Link href="/como-se-hizo" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
               Cómo se hizo
             </Link>

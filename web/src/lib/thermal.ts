@@ -24,7 +24,7 @@ export type Barrio = {
   p: number | null;
   y: (number | null)[];
   hx: number; // hexágonos analizados (~0,1 km² cada uno)
-  rank?: number; // puesto por calor entre barrios (las localidades no compiten)
+  rank?: number; // puesto por calor; no lo tienen las localidades ni los barrios muy chicos o fuera de la mancha urbana
 };
 
 export type Meta = {
@@ -37,6 +37,7 @@ export type Meta = {
   cityMedian: Record<string, number>;
   recentMedian: number;
   barrioCount: number;
+  rankedCount: number; // barrios con puesto en el ranking
   source: string;
 };
 

@@ -83,6 +83,14 @@ test("el ranking filtra sin cambiar el puesto", async ({ page }) => {
   await expect(table.getByRole("row").nth(1).getByRole("cell").first()).not.toHaveText("1");
 });
 
+test("un barrio muy chico aparece en el ranking sin puesto", async ({ page }) => {
+  await page.goto("/barrios");
+  await page.getByRole("searchbox").fill("seoc");
+  const row = page.getByRole("table").first().getByRole("row").nth(1);
+  await expect(row).toContainText("SEOC");
+  await expect(row.getByRole("cell").first()).toHaveText("-");
+});
+
 test("un barrio unido con otro redirige a su página actual", async ({ page }) => {
   await page.goto("/barrio/vial-1");
   await expect(page).toHaveURL("/barrio/vial-i");
