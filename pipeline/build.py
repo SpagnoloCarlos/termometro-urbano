@@ -208,6 +208,11 @@ NAME_FIXES = {
 }
 
 
+# Barrios cargados dos veces en OpenStreetMap con nombres distintos. Al quitar uno que ya tenía página,
+# agregar su redirección en web/src/lib/barrio-redirects.json.
+DUPLICATES = {"Vial 1"}  # es "Vial I", a unos 50 metros
+
+
 def assign_slugs(barrios: list[dict]):
     """Identificador público de cada barrio, usado en las URLs (/barrio/<slug>).
 
@@ -419,7 +424,11 @@ def main():
             trend[i] = np.polyfit(years[m], anom[m, i], 1)[0] * 10  # °C por década
 
     # Barrio más cercano a cada hexágono
-    places = [{**p, "name": NAME_FIXES.get(p["name"], p["name"])} for p in fetch_places()]
+    places = [
+        {**p, "name": NAME_FIXES.get(p["name"], p["name"])}
+        for p in fetch_places()
+        if p["name"] not in DUPLICATES
+    ]
     neigh = [p for p in places if p["kind"] in ("neighbourhood", "suburb", "quarter")]
     towns = [p for p in places if p["kind"] in ("town", "village", "city")]
     plat = np.array([p["lat"] for p in neigh])

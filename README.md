@@ -46,6 +46,15 @@ python -m venv .venv
 
 La primera corrida descarga cerca de 200 escenas y puede tardar bastante. Los resultados intermedios quedan en `pipeline/cache`.
 
+## Tests
+
+```bash
+cd web
+npm test                          # funciones y datos
+npx playwright install chromium   # solo la primera vez
+npm run build && npm run test:e2e # navegador
+```
+
 ## Variables de entorno
 
 | Variable | Uso |

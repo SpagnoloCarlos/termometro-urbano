@@ -121,6 +121,6 @@
   "2026": 16
  },
  "acquisitionLocalTime": "11:15",
- "barrioCount": 160,
+ "barrioCount": 159,
  "source": "Landsat 8/9 Collection 2 Level-2 (USGS) via Microsoft Planetary Computer; barrios: OpenStreetMap"
 }
