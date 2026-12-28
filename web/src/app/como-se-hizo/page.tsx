@@ -198,6 +198,11 @@ export default function ComoSeHizo() {
           <RankTable caption="Barrios con el suelo más caliente" rows={hottest} />
           <RankTable caption="Barrios con el suelo más fresco" rows={coolest} />
         </div>
+        <P>
+          <Link href="/barrios" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
+            Ver el ranking completo
+          </Link>
+        </P>
 
         <H2 id="anios">Cómo se comparan los años</H2>
         <P>

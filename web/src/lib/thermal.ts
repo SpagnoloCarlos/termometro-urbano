@@ -98,7 +98,11 @@ export function normalize(s: string): string {
 export const fmt = (n: number, digits = 1) =>
   n.toLocaleString("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n), digits)}`;
+export const signed = (n: number, digits = 1) => {
+  const abs = fmt(Math.abs(n), digits);
+  const sign = abs === fmt(0, digits) ? "" : n > 0 ? "+" : "−"; // sin signo si redondea a cero
+  return `${sign}${abs}`;
+};
 
 /**
  * Temperatura de un hexágono para un verano dado (índice en meta.years), ajustada por el clima

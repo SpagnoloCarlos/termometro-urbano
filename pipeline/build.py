@@ -187,6 +187,27 @@ def normalize(name: str) -> str:
     return " ".join(s.split())
 
 
+# Nombres que en OpenStreetMap están sin tildes o con mayúsculas irregulares.
+# Solo cambia cómo se muestran: el slug ignora tildes y mayúsculas, así que las URLs no cambian.
+NAME_FIXES = {
+    "11 de marzo": "11 de Marzo",
+    "24 de septiembre": "24 de Septiembre",
+    "Aguas corrientes": "Aguas Corrientes",
+    "Ampliacion Barrio Belgrano": "Ampliación Barrio Belgrano",
+    "Barrio 200 viviendas": "Barrio 200 Viviendas",
+    "Barrio 600 VIVIENDAS LOMAS DE TAFI": "Barrio 600 Viviendas Lomas de Tafí",
+    "Barrio Los Apostoles": "Barrio Los Apóstoles",
+    "Barrio de Psicologos": "Barrio de Psicólogos",
+    "Ejercito Argentino": "Ejército Argentino",
+    "El Grafico 2": "El Gráfico 2",
+    "Grafico II": "Gráfico II",
+    "Los Platanos": "Los Plátanos",
+    "Mutual policial": "Mutual Policial",
+    "Prospero Mena": "Próspero Mena",
+    "San Jose": "San José",
+}
+
+
 def assign_slugs(barrios: list[dict]):
     """Identificador público de cada barrio, usado en las URLs (/barrio/<slug>).
 
@@ -398,7 +419,7 @@ def main():
             trend[i] = np.polyfit(years[m], anom[m, i], 1)[0] * 10  # °C por década
 
     # Barrio más cercano a cada hexágono
-    places = fetch_places()
+    places = [{**p, "name": NAME_FIXES.get(p["name"], p["name"])} for p in fetch_places()]
     neigh = [p for p in places if p["kind"] in ("neighbourhood", "suburb", "quarter")]
     towns = [p for p in places if p["kind"] in ("town", "village", "city")]
     plat = np.array([p["lat"] for p in neigh])

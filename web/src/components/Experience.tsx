@@ -194,6 +194,10 @@ export default function Experience({ intro }: { intro: Intro }) {
                     <Link href="/como-se-hizo" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
                       Cómo se hizo
                     </Link>
+                    {" · "}
+                    <Link href="/barrios" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
+                      Ranking de barrios
+                    </Link>
                   </p>
                 </div>
               )

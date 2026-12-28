@@ -154,6 +154,11 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
             </li>
           ))}
         </ul>
+        <p className="mt-4 text-sm">
+          <Link href="/barrios" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
+            Ver el ranking completo
+          </Link>
+        </p>
 
         <p className="mt-10 text-sm leading-relaxed text-mist">
           Temperatura de superficie medida por los satélites Landsat, promedio de los veranos {recentLabel}. No es la
