@@ -19,11 +19,28 @@ import PlantPanel from "./PlantPanel";
 
 const ThermalMap = dynamic(() => import("./ThermalMap"), { ssr: false });
 
+function NoMapNotice() {
+  return (
+    <div role="status" className="rounded-2xl border border-line bg-panel/90 p-4 backdrop-blur-md">
+      <h2 className="font-display text-xl font-semibold leading-tight">Este navegador no puede mostrar el mapa 3D</h2>
+      <p className="mt-1.5 text-sm leading-relaxed text-ash/85">
+        Necesita WebGL 2, que no está disponible o está desactivado. Los datos están igual: buscá tu barrio o mirá el
+        ranking completo.
+      </p>
+      <Link href="/barrios" className="mt-3 inline-block rounded-full bg-ash px-4 py-2 text-sm text-night">
+        Ver el ranking de barrios
+      </Link>
+    </div>
+  );
+}
+
 export default function Experience({ intro }: { intro: Intro }) {
   const [data, setData] = useState<ThermalData | null>(null);
   const [error, setError] = useState(false);
   const [introDone, setIntroDone] = useState(false);
-  const [mode, setModeState] = useState<ViewMode>("hex");
+  const [noMap, setNoMap] = useState(false); // el dispositivo no puede dibujar el mapa (sin WebGL 2)
+  const [chosenMode, setModeState] = useState<ViewMode>("hex");
+  const mode = noMap ? "hex" : chosenMode; // sin mapa no hay vistas para elegir
   const [hover, setHover] = useState<HoverInfo>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [year, setYearState] = useState<number | null>(null);
@@ -79,6 +96,8 @@ export default function Experience({ intro }: { intro: Intro }) {
   );
 
   const handleIntroDone = useCallback(() => setIntroDone(true), []);
+  const handleUnavailable = useCallback(() => setNoMap(true), []);
+  const showPanels = introDone || noMap;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && selectBarrio(null);
@@ -101,7 +120,7 @@ export default function Experience({ intro }: { intro: Intro }) {
 
   return (
     <main id="mapa" className="relative h-dvh w-full overflow-hidden bg-night text-ash">
-      {data && (
+      {data && !noMap && (
         <ThermalMap
           data={data}
           mode={mode}
@@ -112,6 +131,7 @@ export default function Experience({ intro }: { intro: Intro }) {
           onHover={setHover}
           onPickBarrio={(id) => selectBarrio(id, false)}
           onIntroDone={handleIntroDone}
+          onUnavailable={handleUnavailable}
         />
       )}
 
@@ -154,7 +174,7 @@ export default function Experience({ intro }: { intro: Intro }) {
         </p>
       )}
 
-      {data && (
+      {data && !noMap && (
         <div
           className={`absolute right-4 top-32 bottom-[17rem] hidden transition-opacity duration-700 sm:right-6 sm:flex ${
             introDone ? "opacity-100" : "opacity-0"
@@ -178,7 +198,7 @@ export default function Experience({ intro }: { intro: Intro }) {
         // Mobile: una columna abajo (texto o ficha y controles). Escritorio: texto a la izquierda, controles a la derecha.
         <div
           className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 p-3 pb-8 transition-opacity duration-700 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:p-6 ${
-            introDone ? "opacity-100" : "opacity-0 [&_*]:pointer-events-none"
+            showPanels ? "opacity-100" : "opacity-0 [&_*]:pointer-events-none"
           }`}
         >
           <section className="pointer-events-auto w-full sm:max-w-md">
@@ -195,7 +215,7 @@ export default function Experience({ intro }: { intro: Intro }) {
                   </p>
                   <p className="mt-2 max-w-sm text-sm leading-relaxed text-ash/85 sm:mt-4 sm:text-[0.95rem]">
                     Medimos cada manzana del Gran Tucumán con {intro.years} veranos de imágenes satelitales.
-                    <span className="max-sm:hidden"> Buscá tu barrio o tocá el mapa para ver cuánto calor acumula.</span>{" "}
+                    <span className="max-sm:hidden"> {noMap ? "Buscá tu barrio" : "Buscá tu barrio o tocá el mapa"} para ver cuánto calor acumula.</span>{" "}
                     <Link href="/como-se-hizo" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
                       Cómo se hizo
                     </Link>
@@ -218,10 +238,11 @@ export default function Experience({ intro }: { intro: Intro }) {
             {/* En mobile la línea de tiempo se oculta mientras hay una ficha abierta, para no tapar el mapa */}
             {mode !== "plant" && (
               <div className={barrio ? "max-sm:hidden" : ""}>
-                <Timeline meta={data.meta} year={year} onChange={setYear} />
+                {noMap ? <NoMapNotice /> : <Timeline meta={data.meta} year={year} onChange={setYear} />}
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2">
+              {!noMap && (
               <div role="radiogroup" aria-label="Vista del mapa" className="flex flex-1 rounded-full bg-panel/85 p-1 text-[0.8rem] backdrop-blur-md sm:text-sm">
                 {(
                   [
@@ -243,6 +264,7 @@ export default function Experience({ intro }: { intro: Intro }) {
                   </button>
                 ))}
               </div>
+              )}
               <button
                 onClick={() => setCompareOpen(true)}
                 className="shrink-0 rounded-full border border-line bg-panel/85 px-3 py-2 text-[0.8rem] backdrop-blur-md transition-colors hover:border-heat sm:px-3.5 sm:text-sm"

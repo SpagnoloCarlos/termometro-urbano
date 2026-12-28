@@ -159,3 +159,29 @@ test("cada barrio tiene su imagen para redes", async ({ page, request }) => {
   const response = await request.get(image.pathname + image.search);
   expect(response.headers()["content-type"]).toBe("image/png");
 });
+
+test("la línea de tiempo avisa cuando un verano tiene pocas mediciones", async ({ page }) => {
+  await page.goto("/?verano=2015");
+  await expect(page.getByText("Pocas mediciones: menos preciso")).toBeVisible();
+  await page.locator(".timeline").fill("9"); // 2023
+  await expect(page.getByText("Pocas mediciones: menos preciso")).toBeHidden();
+  await expect(page.locator(".timeline")).toHaveAttribute("aria-valuetext", /^Verano 2022-23, \d+ mediciones$/);
+});
+
+test("sin WebGL se explica el problema y se puede buscar un barrio igual", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+      return type.startsWith("webgl") ? null : original.call(this, type as "2d", ...(args as []));
+    } as typeof original;
+  });
+  await page.goto("/?vista=plantar");
+  await expect(page.getByRole("heading", { name: "Este navegador no puede mostrar el mapa 3D" })).toBeVisible();
+  await expect(page.locator(".timeline")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Buscar un barrio" }).fill("villa luj");
+  await page.getByRole("option", { name: /Villa Luján/ }).click();
+  await expect(card(page).getByRole("heading", { name: "Villa Luján" })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar ficha del barrio" }).click();
+  await page.getByRole("link", { name: "Ver el ranking de barrios" }).click();
+  await expect(page).toHaveURL("/barrios");
+});

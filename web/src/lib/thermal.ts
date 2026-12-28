@@ -36,11 +36,21 @@ export type Meta = {
   h3Res: number;
   cityMedian: Record<string, number>;
   recentMedian: number;
+  clearViews: Record<string, number>; // por verano, veces que se midió sin nubes un lugar típico de la ciudad
   barrioCount: number;
   rankedCount: number; // barrios con puesto en el ranking
   updated: string; // fecha en que se generaron los datos (AAAA-MM-DD)
   source: string;
 };
+
+/** Con menos mediciones que estas, un verano se marca como menos preciso. */
+const FEW_VIEWS = 6;
+
+/** Mediciones sin nubes detrás de un verano (índice en meta.years) o, con null, de los veranos recientes juntos. */
+export function yearViews(year: number | null, meta: Pick<Meta, "years" | "recent" | "clearViews">) {
+  const views = (year === null ? meta.recent : [meta.years[year]]).reduce((sum, y) => sum + meta.clearViews[String(y)], 0);
+  return { views, few: views < FEW_VIEWS };
+}
 
 /** Plaza o parque de OpenStreetMap. La temperatura solo está en los de 1 hectárea o más. */
 export type GreenSpace = {
