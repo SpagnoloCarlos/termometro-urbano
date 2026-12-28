@@ -93,6 +93,7 @@ export default function ComoSeHizo() {
               ["mapa", "Cómo se arma el mapa"],
               ["anios", "Cómo se comparan los años"],
               ["arbolado", "Dónde plantar"],
+              ["verdes", "Espacios verdes"],
               ["hoy", "El pronóstico de hoy"],
               ["limites", "Limitaciones"],
               ["fuentes", "Fuentes y licencias"],
@@ -226,6 +227,18 @@ export default function ComoSeHizo() {
           qué tan poco verde tiene (40 %), medido con el índice de vegetación NDVI de las mismas imágenes Landsat. Ambas
           se estandarizan y la suma se lleva a una escala de 0 a 100. Es una guía para priorizar, no un plan de
           forestación: no sabe dónde hay veredas angostas, cables o caños.
+        </P>
+
+        <H2 id="verdes">Espacios verdes</H2>
+        <P>
+          Las plazas y los parques salen de <strong>OpenStreetMap</strong>: se toman los de 1.000 m² o más y se descartan los
+          de acceso privado. Para cada barrio se muestran los tres más cercanos y, si no está entre ellos, el más cercano que
+          sea al menos 1 °C más fresco que los 150 metros que lo rodean. La distancia es en línea recta.
+        </P>
+        <P>
+          La temperatura se muestra solo en los de 1 hectárea o más. En una plaza chica el satélite mezcla los árboles con las
+          calles de alrededor. Y ser más fresco no es una garantía: el dato no dice si a la siesta hay sombra, agua o si el
+          lugar está abierto.
         </P>
 
         <H2 id="hoy">El pronóstico de hoy</H2>

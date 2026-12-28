@@ -3,12 +3,15 @@ import "server-only";
 // El mapa interactivo sigue cargando sus datos en el cliente desde /data.
 import barriosJson from "../../public/data/barrios.json";
 import metaJson from "../../public/data/meta.json";
-import type { Barrio, Intro, Meta } from "./thermal";
+import greenJson from "../../public/data/verdes.json";
+import type { Barrio, GreenData, Intro, Meta } from "./thermal";
 
 export const meta = metaJson as unknown as Meta & {
   scenes: Record<string, number>;
   acquisitionLocalTime: string;
 };
+
+export const green = greenJson as unknown as GreenData;
 
 export const barrios = barriosJson as unknown as Barrio[];
 

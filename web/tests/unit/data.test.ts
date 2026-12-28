@@ -3,16 +3,18 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isValidCell } from "h3-js";
 import { describe, expect, it } from "vitest";
-import type { Barrio, Hex, Meta } from "@/lib/thermal";
+import type { Barrio, GreenData, Hex, Meta } from "@/lib/thermal";
 import redirectsJson from "@/lib/barrio-redirects.json";
 import barriosJson from "../../public/data/barrios.json";
 import hexesJson from "../../public/data/hexes.json";
 import metaJson from "../../public/data/meta.json";
+import greenJson from "../../public/data/verdes.json";
 import publishedSlugs from "./published-slugs.json";
 
 const barrios = barriosJson as unknown as Barrio[];
 const hexes = hexesJson as unknown as Hex[];
 const meta = metaJson as unknown as Meta;
+const green = greenJson as unknown as GreenData;
 const redirects = redirectsJson as Record<string, string>;
 const slugs = new Set(barrios.map((b) => b.slug));
 
@@ -78,6 +80,35 @@ describe("hexes.json", () => {
   it("apunta a barrios que existen", () => {
     const ids = new Set(barrios.map((b) => b.id));
     expect(hexes.filter((h) => h.b !== null && !ids.has(h.b))).toEqual([]);
+  });
+});
+
+describe("verdes.json", () => {
+  it("tiene los espacios cercanos de cada barrio, ordenados por distancia", () => {
+    expect(new Set(Object.keys(green.near))).toEqual(slugs);
+    for (const [slug, { closest }] of Object.entries(green.near)) {
+      expect(closest.length, slug).toBeGreaterThan(0);
+      expect(closest.filter(([i]) => !green.places[i]), slug).toEqual([]);
+      const meters = closest.map(([, m]) => m);
+      expect(meters, slug).toEqual([...meters].sort((a, b) => a - b));
+    }
+  });
+
+  it("mide la temperatura solo en los de 1 hectárea o más", () => {
+    for (const p of green.places) {
+      if (p.t !== undefined) expect(p.ha).toBeGreaterThanOrEqual(1);
+      expect(p.t === undefined).toBe(p.d === undefined);
+      if (p.ha > 1) expect(p.t).toBeTypeOf("number");
+    }
+  });
+
+  it("destaca solo lugares al menos 1 °C más frescos que su entorno", () => {
+    for (const { cooler } of Object.values(green.near)) if (cooler) expect(green.places[cooler[0]].d).toBeLessThanOrEqual(-1);
+  });
+
+  it("incluye los parques más grandes de la ciudad", () => {
+    const names = green.places.slice(0, 10).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["Parque 9 de Julio", "Parque Guillermina"]));
   });
 });
 

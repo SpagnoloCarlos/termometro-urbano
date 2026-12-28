@@ -66,6 +66,14 @@ test("buscar un barrio lo selecciona y actualiza la URL", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+test("la ficha y la página del barrio muestran los espacios verdes cercanos", async ({ page }) => {
+  await page.goto("/?barrio=centro");
+  await expect(card(page).getByRole("listitem").filter({ hasText: "Plaza Independencia" })).toContainText("200 m");
+  await page.goto("/barrio/centro");
+  await expect(page.getByRole("heading", { name: "Espacios verdes cercanos" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plaza Independencia" })).toBeVisible();
+});
+
 test("mi ubicación encuentra el barrio", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -26.8283, longitude: -65.20534 });

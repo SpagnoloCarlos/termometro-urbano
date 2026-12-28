@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import GreenList from "@/components/GreenList";
 import History from "@/components/History";
 import JsonLd from "@/components/JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { barrioBySlug, barrios, meta, neighbors } from "@/lib/static-data";
-import { cssGradient, fmt, greenLabel, HEX_KM2, signed, versusCity, type Barrio } from "@/lib/thermal";
+import { barrioBySlug, barrios, green, meta, neighbors } from "@/lib/static-data";
+import { cssGradient, fmt, greenLabel, HEX_KM2, nearbyGreen, signed, versusCity, type Barrio } from "@/lib/thermal";
 
 const recentLabel = `${meta.recent[0]} a ${meta.recent[meta.recent.length - 1]}`;
 
@@ -58,6 +59,7 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
   const barrio = barrioBySlug((await params).slug);
   if (!barrio) notFound();
   const isTown = barrio.kind === "localidad";
+  const greenSpaces = nearbyGreen(barrio.slug, green);
 
   return (
     <div className="min-h-full bg-night">
@@ -151,6 +153,21 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
             })}
           </tbody>
         </table>
+
+        {greenSpaces.length > 0 && (
+          <>
+            <H2>Espacios verdes cercanos</H2>
+            <p className="mb-5 mt-4 leading-[1.7] text-ash/90">
+              Plazas y parques cargados en OpenStreetMap, con la distancia en línea recta desde el centro{" "}
+              {isTown ? "de la localidad" : "del barrio"}.
+            </p>
+            <GreenList items={greenSpaces} linked />
+            <p className="mt-3 text-sm leading-relaxed text-mist">
+              La diferencia con el entorno es del suelo, a media mañana: no asegura que haya sombra, agua o que el lugar esté
+              abierto. Puede haber plazas sin cargar.
+            </p>
+          </>
+        )}
 
         <H2>{isTown ? "Barrios de la zona" : "Barrios vecinos"}</H2>
         <ul className="mt-4 divide-y divide-line border-y border-line">

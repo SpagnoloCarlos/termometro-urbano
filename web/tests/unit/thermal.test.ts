@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexValue, normalize, plantColor, signed, thermalColor, versusCity, type Barrio, type Hex, type Meta } from "@/lib/thermal";
+import { fmtDistance, hexValue, nearbyGreen, normalize, plantColor, signed, thermalColor, versusCity, versusSurroundings, type Barrio, type GreenData, type Hex, type Meta } from "@/lib/thermal";
 
 const meta = {
   years: [2014, 2015],
@@ -33,6 +33,28 @@ describe("colores", () => {
     expect(thermalColor(-10, meta)).toEqual([0, 0, 0]);
     expect(thermalColor(90, meta)).toEqual([200, 0, 0]);
     expect(plantColor(150)).toEqual(plantColor(100));
+  });
+});
+
+describe("espacios verdes", () => {
+  const places = ["a", "b", "c", "d"].map((name) => ({ name, lat: 0, lon: 0, ha: 1 }));
+  const names = (cooler: [number, number] | null) => {
+    const near = { x: { closest: [[0, 10], [1, 20], [2, 30]], cooler } };
+    return nearbyGreen("x", { places, near } as unknown as GreenData).map((g) => g.space.name);
+  };
+  it("agrega el más fresco solo si no está entre los cercanos", () => {
+    expect(names([3, 90])).toEqual(["a", "b", "c", "d"]);
+    expect(names([1, 20])).toEqual(["a", "b", "c"]);
+    expect(names(null)).toEqual(["a", "b", "c"]);
+  });
+  it("sin datos del barrio no muestra nada", () => expect(nearbyGreen("otro", { places, near: {} })).toEqual([]));
+  it("describe la distancia y la diferencia con el entorno", () => {
+    expect([0, 640, 1390].map(fmtDistance)).toEqual(["a pasos", "640 m", "1,4 km"]);
+    expect([-4.4, 1.1, -0.3].map(versusSurroundings)).toEqual([
+      "4,4 °C más fresco que su entorno",
+      "1,1 °C más caliente que su entorno",
+      "Casi igual que su entorno",
+    ]);
   });
 });
 
