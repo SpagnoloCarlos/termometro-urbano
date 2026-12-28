@@ -247,6 +247,10 @@ export default function ComoSeHizo() {
             aunque algunos todavía eran campo.
           </li>
           <li>Los barrios de OpenStreetMap son aproximados y hay barrios que no están cargados.</li>
+          <li>
+            Los barrios medidos con menos de 3 hexágonos (unos 0,3 km²) y los que están fuera de la mancha urbana muestran su
+            temperatura, pero no entran en el ranking.
+          </li>
           <li>El detalle real es de unos 100 metros: sirve para comparar zonas, no casas.</li>
         </ul>
 

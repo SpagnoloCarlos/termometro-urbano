@@ -34,9 +34,14 @@ describe("barrios.json", () => {
     }
   });
 
+  it("da puesto solo a los barrios con 3 hexágonos o más y dentro de la mancha urbana", () => {
+    for (const b of barrios) expect(b.rank !== undefined, b.slug).toBe(b.kind === "barrio" && b.hx >= 3 && b.p !== null);
+    expect(barrios.filter((b) => b.kind === "barrio")).toHaveLength(meta.barrioCount);
+  });
+
   it("numera los barrios de más caliente a más fresco, sin huecos", () => {
-    const ranked = barrios.filter((b) => b.kind === "barrio").sort((a, b) => a.rank! - b.rank!);
-    expect(ranked).toHaveLength(meta.barrioCount);
+    const ranked = barrios.filter((b) => b.rank !== undefined).sort((a, b) => a.rank! - b.rank!);
+    expect(ranked).toHaveLength(meta.rankedCount);
     ranked.forEach((b, i) => {
       expect(b.rank).toBe(i + 1);
       if (i > 0) expect(b.t).toBeLessThanOrEqual(ranked[i - 1].t);

@@ -7,7 +7,7 @@ export default function PlantPanel({ data, onSelect }: Props) {
   const top = useMemo(
     () =>
       data.barrios
-        .filter((b) => b.kind === "barrio" && b.p !== null && b.hx >= 3)
+        .filter((b) => b.rank !== undefined && b.p !== null)
         .sort((a, b) => (b.p ?? 0) - (a.p ?? 0))
         .slice(0, 6),
     [data.barrios],

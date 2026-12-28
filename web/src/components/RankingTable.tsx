@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fmt, greenLabel, normalize, signed, type Barrio } from "@/lib/thermal";
 
-export type RankingRow = Pick<Barrio, "slug" | "name" | "town" | "t" | "n" | "tr" | "p">;
+export type RankingRow = Pick<Barrio, "slug" | "name" | "town" | "t" | "n" | "tr" | "p"> & {
+  unranked?: boolean; // se muestra al final y sin puesto
+};
 type Metric = "t" | "n" | "tr" | "p";
 
 const METRICS: { key: Metric; label: string; high: string; low: string }[] = [
@@ -30,17 +32,21 @@ export default function RankingTable({ rows, caption, searchable = false }: { ro
   const [sort, setSort] = useState<{ key: Metric; desc: boolean }>({ key: "t", desc: true });
   const [query, setQuery] = useState("");
 
-  // El puesto se calcula sobre la lista completa, para que no cambie al filtrar. Los que no tienen dato van al final.
+  // El puesto se calcula sobre la lista completa, para que no cambie al filtrar. Los que no tienen dato
+  // o no compiten (muy chicos o fuera de la mancha urbana) van al final, sin puesto.
   const ranked = useMemo(() => {
     const { key, desc } = sort;
+    const hasPosition = (row: RankingRow) => !row.unranked && row[key] !== null;
     return [...rows]
       .sort((a, b) => {
+        const missing = Number(!hasPosition(a)) - Number(!hasPosition(b));
+        if (missing !== 0) return missing;
         const x = a[key];
         const y = b[key];
         if (x === null || y === null) return Number(x === null) - Number(y === null);
         return desc ? y - x : x - y;
       })
-      .map((row, i) => ({ row, position: row[key] === null ? null : i + 1 }));
+      .map((row, i) => ({ row, position: hasPosition(row) ? i + 1 : null }));
   }, [rows, sort]);
 
   const q = normalize(query);

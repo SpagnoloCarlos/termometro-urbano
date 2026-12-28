@@ -98,11 +98,23 @@ export default async function BarrioPage({ params }: PageProps<"/barrio/[slug]">
         </Link>
 
         <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-6 sm:grid-cols-4">
-          {barrio.rank && <Stat label="Puesto por calor" value={String(barrio.rank)} unit={`de ${meta.barrioCount}`} />}
+          {barrio.rank && <Stat label="Puesto por calor" value={String(barrio.rank)} unit={`de ${meta.rankedCount}`} />}
           <Stat label="Vegetación" value={greenLabel(barrio.n)} />
           {barrio.p !== null && <Stat label="Prioridad de arbolado" value={String(barrio.p)} unit="de 100" />}
           <Stat label="Zona analizada" value={fmt(barrio.hx * HEX_KM2)} unit="km²" />
         </dl>
+
+        {!isTown && !barrio.rank && (
+          <p className="mt-4 text-sm leading-relaxed text-mist">
+            {barrio.p === null
+              ? "Está fuera de la mancha urbana: el dato refleja sobre todo el campo o el monte que lo rodea, y por eso no entra en el"
+              : "Es una zona muy chica para el detalle del satélite: el dato es orientativo y no entra en el"}{" "}
+            <Link href="/barrios" className="text-ash underline decoration-line underline-offset-4 hover:decoration-heat">
+              ranking
+            </Link>
+            .
+          </p>
+        )}
 
         <H2>Verano por verano</H2>
         {barrio.tr !== null && (
