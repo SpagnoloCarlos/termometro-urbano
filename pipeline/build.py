@@ -1,7 +1,7 @@
 """
 Pipeline de datos de Termómetro Urbano Tucumán.
 
-1. Para cada verano (dic-feb) 2014-2026 baja las escenas Landsat 8/9 Collection 2 Level-2
+1. Para cada verano (dic-feb) desde 2014 baja las escenas Landsat 8/9 Collection 2 Level-2
    de Microsoft Planetary Computer, enmascara nubes con QA_PIXEL y calcula la mediana
    por píxel de la temperatura de superficie (LST, banda ST_B10) y del NDVI.
 2. Agrega los valores en una grilla hexagonal H3 (resolución 9, ~0,1 km² por celda).
@@ -13,8 +13,9 @@ Pipeline de datos de Termómetro Urbano Tucumán.
    - verdes.json        plazas y parques, y los más cercanos a cada barrio
    - meta.json          límites, años, escala de color y medianas de la ciudad
 
-Uso:  python build.py            (usa caché en ./cache si existe)
-      python build.py --refresh  (vuelve a bajar todo)
+Uso:  python build.py                 (usa caché en ./cache si existe)
+      python build.py --sumar-verano  (agrega el verano que sigue al último publicado y escribe informe.md)
+      python build.py --refresh       (vuelve a bajar todo)
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ import math
 import os
 import re
 import sys
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -50,8 +52,10 @@ WIDTH = round((EAST - WEST) / RES_DEG)
 HEIGHT = round((NORTH - SOUTH) / RES_DEG)
 TRANSFORM = from_bounds(WEST, SOUTH, EAST, NORTH, WIDTH, HEIGHT)
 
-YEARS = list(range(2014, 2027))  # año = verano que termina en febrero de ese año
-RECENT = [2024, 2025, 2026]  # ventana para el "estado actual"
+FIRST_YEAR = 2014  # año = verano que termina en febrero de ese año
+RECENT_COUNT = 3  # veranos que se promedian para el "estado actual"
+READY = (3, 20)  # mes y día desde los que un verano está completo: USGS tarda unas semanas en publicar la versión final
+SKIP_SCENES: set[str] = set()  # ids de escenas que no se pueden leer ni reintentando
 MAX_CLOUD = 60
 H3_RES = 9
 MIN_RANK_HEXES = 3  # con menos hexágonos el promedio es poco confiable: el barrio no entra en el ranking
@@ -60,6 +64,21 @@ LST_RANGE = (26.0, 52.0)  # rango de la escala de color en °C
 ROOT = Path(__file__).parent
 CACHE = ROOT / "cache"
 OUT = ROOT.parent / "web" / "public" / "data"
+
+
+def select_years(published: list[int], add: bool, today: date) -> list[int]:
+    """Los veranos ya publicados y, si se pide, el que sigue. No depende solo de la fecha para que
+    regenerar los datos por otro motivo no sume un verano sin querer."""
+    last = published[-1] + add
+    ready = date(last, *READY)
+    if add and today < ready:
+        sys.exit(f"El verano {last - 1}-{last} todavía no está completo. Se puede sumar desde el {ready:%d/%m/%Y}.")
+    return list(range(FIRST_YEAR, last + 1))
+
+
+ADD_SUMMER = "--sumar-verano" in sys.argv
+YEARS = select_years(json.loads((OUT / "meta.json").read_text(encoding="utf-8"))["years"], ADD_SUMMER, date.today())
+RECENT = YEARS[-RECENT_COUNT:]
 
 os.environ.update(
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
@@ -96,16 +115,21 @@ def read_band(href: str, resampling: Resampling) -> np.ndarray:
 
 
 def process_item(item) -> tuple[np.ndarray, np.ndarray] | None:
-    """Devuelve (lst °C, ndvi) con NaN donde hay nubes o falta dato."""
-    try:
-        a = item.assets
-        qa = read_band(a["qa_pixel"].href, Resampling.nearest)
-        st = read_band(a["lwir11"].href, Resampling.bilinear).astype(np.float32)
-        red = read_band(a["red"].href, Resampling.bilinear).astype(np.float32)
-        nir = read_band(a["nir08"].href, Resampling.bilinear).astype(np.float32)
-    except Exception as exc:  # escena corrupta o token vencido
-        print(f"    ! {item.id}: {exc}")
-        return None
+    """Devuelve (lst °C, ndvi) con NaN donde hay nubes o falta dato, o None si casi no hay dato."""
+    for attempt in range(3):
+        try:
+            a = item.assets
+            qa = read_band(a["qa_pixel"].href, Resampling.nearest)
+            st = read_band(a["lwir11"].href, Resampling.bilinear).astype(np.float32)
+            red = read_band(a["red"].href, Resampling.bilinear).astype(np.float32)
+            nir = read_band(a["nir08"].href, Resampling.bilinear).astype(np.float32)
+            break
+        except Exception as exc:  # corte de red, token vencido o escena corrupta
+            print(f"    ! {item.id}: {exc}")
+            time.sleep(5 * (attempt + 1))
+    else:
+        # No seguir sin ella: quedaría guardado en la caché un verano incompleto
+        raise RuntimeError(f"No se pudo leer {item.id}. Volvé a correr el pipeline o, si está rota, agregala a SKIP_SCENES.")
 
     clear = ((qa >> 6) & 1).astype(bool)  # bit 6 = cielo despejado
     bad = (qa == 0) | ((qa & 1) == 1) | ((qa >> 1) & 1).astype(bool) | ((qa >> 3) & 1).astype(bool) | ((qa >> 4) & 1).astype(bool)
@@ -139,10 +163,13 @@ def composite_year(catalog, year: int) -> dict:
             query={"platform": {"in": ["landsat-8", "landsat-9"]}, "eo:cloud_cover": {"lt": MAX_CLOUD}},
         ).items()
     )
+    items = [i for i in items if i.id not in SKIP_SCENES]
     print(f"  {year}: {len(items)} escenas")
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = [r for r in pool.map(process_item, items) if r is not None]
     print(f"  {year}: {len(results)} escenas útiles")
+    if not results:
+        raise RuntimeError(f"No hay escenas útiles para el verano {year}")
 
     lst_stack = np.stack([r[0] for r in results])
     ndvi_stack = np.stack([r[1] for r in results])
@@ -657,3 +684,7 @@ def haversine_town(p, towns):
 
 if __name__ == "__main__":
     main()
+    if ADD_SUMMER:
+        import informe
+
+        informe.main()

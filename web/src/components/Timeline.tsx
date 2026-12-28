@@ -43,7 +43,7 @@ export default function Timeline({ meta, year, onChange }: Props) {
             if (!playing && pos >= last) onChange(0);
             setPlaying((p) => !p);
           }}
-          aria-label={playing ? "Pausar recorrido por los veranos" : "Recorrer los veranos desde 2014"}
+          aria-label={playing ? "Pausar recorrido por los veranos" : `Recorrer los veranos desde ${meta.years[0]}`}
           className="grid size-9 shrink-0 place-items-center rounded-full bg-ash text-night transition-transform active:scale-95"
         >
           <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>

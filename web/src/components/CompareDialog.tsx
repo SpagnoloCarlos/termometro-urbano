@@ -31,7 +31,7 @@ export default function CompareDialog({ data, open, onClose, onSelect }: Props) 
     [data.barrios],
   );
 
-  // Tendencia relativa de 13 veranos (regresión lineal): más robusta que comparar dos fotos sueltas
+  // Tendencia relativa de todos los veranos (regresión lineal): más robusta que comparar dos fotos sueltas
   const trends = useMemo(() => {
     const list = data.barrios.filter((b) => b.rank !== undefined && b.tr !== null);
     list.sort((a, b) => (b.tr ?? 0) - (a.tr ?? 0));

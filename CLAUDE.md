@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mapa térmico del Gran San Miguel de Tucumán a partir de imágenes Landsat de 13 veranos (2014-2026). Dos partes independientes que solo se comunican por archivos estáticos: `pipeline/` (Python) genera `web/public/data`, y `web/` (Next.js) los consume. No hay backend ni base de datos. Los datos generados están versionados, así que para trabajar en la web no hace falta correr el pipeline.
+Mapa térmico del Gran San Miguel de Tucumán a partir de imágenes Landsat de todos los veranos desde 2014. Dos partes independientes que solo se comunican por archivos estáticos: `pipeline/` (Python) genera `web/public/data`, y `web/` (Next.js) los consume. No hay backend ni base de datos. Los datos generados están versionados, así que para trabajar en la web no hace falta correr el pipeline.
 
 ## Comandos
 
@@ -26,7 +26,9 @@ Pipeline (desde `pipeline/`):
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt   # Linux/macOS: .venv/bin/pip
 .venv/Scripts/python -u build.py                # usa pipeline/cache si existe
+.venv/Scripts/python -u build.py --sumar-verano # agrega el verano siguiente (desde el 20 de marzo) y escribe informe.md
 .venv/Scripts/python -u build.py --refresh      # vuelve a bajar todo
+.venv/Scripts/python informe.py                 # compara los datos generados con el último commit
 ```
 
 La primera corrida descarga cerca de 200 escenas y es lenta. El pipeline no tiene tests propios: `web/tests/unit/data.test.ts` controla los archivos que genera, así que después de regenerar datos hay que correr `npm test`.
@@ -38,6 +40,12 @@ La primera vez, Playwright necesita `npx playwright install chromium`. Los tests
 La rama principal es `master` y cada push ahí se publica solo en producción (Vercel), aunque fallen los controles. Por eso los cambios van en una rama con pull request: GitHub Actions corre lint, tests, build y navegador (`.github/workflows/ci.yml`), y Vercel arma un preview. Mergear con rebase (`gh pr merge --rebase --delete-branch`) cuando los controles estén en verde, y después verificar el sitio publicado.
 
 Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e imágenes para redes; el valor por defecto está en `web/src/lib/site.ts`).
+
+### Actualización anual
+
+La lista de veranos sale de `meta.json` ya publicado; `--sumar-verano` agrega uno solo y no vuelve a consultar OpenStreetMap si hay caché. Pasos: rama nueva, `build.py --sumar-verano`, revisar `pipeline/informe.md` (ignorado por git) y resolver lo pendiente, `npm test`, build, tests de navegador y pull request con el informe como descripción. Para repetirlo, primero descartar los cambios de `web/public/data`: si no, toma el verano recién agregado como publicado. En una computadora sin `pipeline/cache` se baja todo de nuevo, incluidos los barrios de OpenStreetMap, que pueden haber cambiado.
+
+No escribir en la web la cantidad de veranos ni el último año: usar `meta.years`.
 
 ## Next.js 16
 

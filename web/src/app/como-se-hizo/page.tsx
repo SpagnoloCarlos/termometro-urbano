@@ -7,7 +7,7 @@ import { cssGradient, dataUrl, fmt } from "@/lib/thermal";
 
 const TITLE = "Cómo se hizo el mapa de calor de Tucumán";
 const DESCRIPTION =
-  "Cómo medimos el calor de cada barrio de Tucumán: 13 veranos de imágenes del satélite Landsat, ajuste por clima, " +
+  `Cómo medimos el calor de cada barrio de Tucumán: ${meta.years.length} veranos de imágenes del satélite Landsat, ajuste por clima, ` +
   "vegetación, fuentes y limitaciones.";
 
 export const metadata: Metadata = {
