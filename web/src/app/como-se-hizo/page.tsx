@@ -3,7 +3,7 @@ import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import { AUTHOR, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/site";
 import { coolest, hottest, meta, totalScenes } from "@/lib/static-data";
-import { cssGradient, fmt } from "@/lib/thermal";
+import { cssGradient, dataUrl, fmt } from "@/lib/thermal";
 
 const TITLE = "Cómo se hizo";
 const DESCRIPTION =
@@ -121,7 +121,7 @@ export default function ComoSeHizo() {
         <figure className="mt-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/data/lst_actual.webp"
+            src={dataUrl("lst_actual.webp")}
             alt="Imagen térmica del Gran Tucumán: el microcentro aparece en amarillo, el cerro San Javier y el río Salí en violeta oscuro"
             width={800}
             height={667}

@@ -38,7 +38,7 @@ En `web/next.config.ts`:
 - `reactStrictMode: false` es intencional: deck.gl intercalado con MapLibre no tolera el doble montaje ("WebGL context already attached").
 - `cacheComponents` y `partialPrefetching` están activos.
 - Tailwind 4 se integra con un loader de Turbopack, no con PostCSS. Los tokens de diseño están en `@theme` dentro de `globals.css`.
-- `/data/*` se sirve con caché de un día en el navegador y una semana en la CDN: los datos regenerados pueden tardar en verse en producción.
+- `/data/*` se sirve con caché de un día en el navegador y una semana en la CDN. Armar esas URLs siempre con `dataUrl()`: agrega una huella del contenido, calculada al iniciar `dev` o `build`, para no mezclar código nuevo con datos viejos.
 
 ## Contrato de datos
 
@@ -73,7 +73,7 @@ El barrio, el verano y la vista se reflejan en la URL (`/?barrio=centro&verano=2
 
 Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desmontarla: el estado se conserva y los efectos corren de nuevo al volver. deck.gl no sobrevive a eso, por lo que `Experience` descarta `data` al ocultarse para que el mapa se monte desde cero.
 
-`/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error con `noindex`, pero responde 200. Las páginas que definen su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
+`/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Las páginas que definen su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
 
 En `ThermalMap.tsx`:
 

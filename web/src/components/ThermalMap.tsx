@@ -9,7 +9,7 @@ import type { PickingInfo } from "@deck.gl/core";
 import type { StyleSpecification, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { cellToLatLng } from "h3-js";
-import { hexValue, plantColor, thermalColor, type Hex, type ThermalData } from "@/lib/thermal";
+import { dataUrl, hexValue, plantColor, thermalColor, type Hex, type ThermalData } from "@/lib/thermal";
 
 const STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const CITY_CENTER: [number, number] = [-65.2045, -26.8305]; // Plaza Independencia
@@ -138,7 +138,7 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
   // Precarga de las imágenes por año para que la línea de tiempo no parpadee
   useEffect(() => {
     if (progress < 1) return;
-    for (const y of meta.years) new Image().src = `/data/lst_${y}.webp`;
+    for (const y of meta.years) new Image().src = dataUrl(`lst_${y}.webp`);
   }, [progress, meta.years]);
 
   // Fase 1 (0-35%): aparece la imagen satelital. Fase 2 (25-100%): suben los hexágonos.
@@ -159,7 +159,7 @@ export default function ThermalMap({ data, mode, highlight, year, focus, onHover
     return [
       new BitmapLayer({
         id: "lst-raster",
-        image: year === null ? "/data/lst_actual.webp" : `/data/lst_${meta.years[year]}.webp`,
+        image: dataUrl(year === null ? "lst_actual.webp" : `lst_${meta.years[year]}.webp`),
         bounds: meta.bounds,
         opacity: rasterIn * (plant ? 0.18 : showHex ? 0.55 : 0.88),
         beforeId: labelLayerId,

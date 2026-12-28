@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { signed, type Barrio, type ThermalData } from "@/lib/thermal";
+import { dataUrl, signed, type Barrio, type ThermalData } from "@/lib/thermal";
 
 type Props = { data: ThermalData; open: boolean; onClose: () => void; onSelect: (id: number) => void };
 
@@ -38,7 +38,7 @@ export default function CompareDialog({ data, open, onClose, onSelect }: Props) 
     return { warmer: list.slice(0, 4), cooler: list.slice(-4).reverse() };
   }, [data.barrios]);
 
-  const src = (k: YearKey) => (k === "hoy" ? "/data/lst_actual.webp" : `/data/lst_${meta.years[k]}.webp`);
+  const src = (k: YearKey) => dataUrl(k === "hoy" ? "lst_actual.webp" : `lst_${meta.years[k]}.webp`);
   const name = (k: YearKey) => (k === "hoy" ? "Hoy" : `Verano ${meta.years[k]}`);
 
   const trendList = (title: string, list: Barrio[]) => (

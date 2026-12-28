@@ -1,6 +1,19 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
+// Huella de los datos publicados: cambia la URL de /data cuando cambian los archivos, para que
+// nadie combine una versión nueva del sitio con datos viejos guardados en el navegador.
+function dataVersion() {
+  const dir = join(process.cwd(), "public", "data");
+  const hash = createHash("sha256");
+  for (const file of readdirSync(dir).sort()) hash.update(file).update(readFileSync(join(dir, file)));
+  return hash.digest("hex").slice(0, 10);
+}
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_DATA_VERSION: dataVersion() },
   // deck.gl en modo intercalado se engancha al contexto WebGL de MapLibre y no tolera
   // el doble montaje de StrictMode en desarrollo ("WebGL context already attached").
   reactStrictMode: false,

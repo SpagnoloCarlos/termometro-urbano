@@ -54,11 +54,14 @@ export type ThermalData = {
   barrioById: Map<number, Barrio>;
 };
 
+/** URL de un archivo de /data, con la versión de los datos (ver next.config.ts). */
+export const dataUrl = (file: string) => `/data/${file}?v=${process.env.NEXT_PUBLIC_DATA_VERSION}`;
+
 export async function loadThermalData(): Promise<ThermalData> {
   const [meta, hexes, barrios] = await Promise.all([
-    fetch("/data/meta.json").then((r) => r.json() as Promise<Meta>),
-    fetch("/data/hexes.json").then((r) => r.json() as Promise<Hex[]>),
-    fetch("/data/barrios.json").then((r) => r.json() as Promise<Barrio[]>),
+    fetch(dataUrl("meta.json")).then((r) => r.json() as Promise<Meta>),
+    fetch(dataUrl("hexes.json")).then((r) => r.json() as Promise<Hex[]>),
+    fetch(dataUrl("barrios.json")).then((r) => r.json() as Promise<Barrio[]>),
   ]);
   return { meta, hexes, barrios, barrioById: new Map(barrios.map((b) => [b.id, b])) };
 }
