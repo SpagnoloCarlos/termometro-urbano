@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Mapa térmico del Gran San Miguel de Tucumán a partir de imágenes Landsat de 13 veranos (2014-2026). Dos partes independientes que solo se comunican por archivos estáticos: `pipeline/` (Python) genera `web/public/data`, y `web/` (Next.js) los consume. No hay backend ni base de datos. Los datos generados están versionados, así que para trabajar en la web no hace falta correr el pipeline.
+
+## Comandos
+
+Web (desde `web/`, no hay `package.json` en la raíz):
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run lint
+npx tsc --noEmit     # chequeo de tipos
+```
+
+Pipeline (desde `pipeline/`):
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt   # Linux/macOS: .venv/bin/pip
+.venv/Scripts/python -u build.py                # usa pipeline/cache si existe
+.venv/Scripts/python -u build.py --refresh      # vuelve a bajar todo
+```
+
+La primera corrida descarga cerca de 200 escenas y es lenta. No hay tests en ninguna de las dos partes.
+
+Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e imágenes para redes; el valor por defecto está en `web/src/lib/site.ts`).
+
+## Next.js 16
+
+Leer `web/AGENTS.md` antes de escribir código de Next: esta versión tiene cambios incompatibles y la referencia válida es `web/node_modules/next/dist/docs/`. `next dev` regenera ese bloque de `AGENTS.md`, no borrarlo.
+
+En `web/next.config.ts`:
+
+- `reactStrictMode: false` es intencional: deck.gl intercalado con MapLibre no tolera el doble montaje ("WebGL context already attached").
+- `cacheComponents` y `partialPrefetching` están activos.
+- Tailwind 4 se integra con un loader de Turbopack, no con PostCSS. Los tokens de diseño están en `@theme` dentro de `globals.css`.
+- `/data/*` se sirve con caché de un día en el navegador y una semana en la CDN: los datos regenerados pueden tardar en verse en producción.
+
+## Contrato de datos
+
+`pipeline/build.py` escribe `meta.json`, `hexes.json`, `barrios.json`, `lst_<año>.webp` y `lst_actual.webp`. Los tipos correspondientes están a mano en `web/src/lib/thermal.ts` (con claves abreviadas: `t` temperatura, `y` serie por año, `p` prioridad de arbolado, `b` id de barrio, `a` anomalía, `n` NDVI, `tr` tendencia por década, `hx` cantidad de hexágonos). Un cambio de esquema hay que hacerlo en los dos lados.
+
+Los mismos JSON llegan a la web por dos caminos:
+
+- **Servidor, en build:** `lib/static-data.ts` (`server-only`) los importa para el texto de portada y `/como-se-hizo`.
+- **Cliente:** `loadThermalData()` los pide por `fetch` a `/data` para el mapa interactivo.
+
+Los años, los límites, la paleta y el rango de color salen de `meta.json`; no duplicarlos en la web.
+
+### Reglas que no son evidentes
+
+- **Ajuste climático:** las imágenes `lst_<año>` ya vienen ajustadas (LST - mediana urbana del año + mediana reciente), pero las series `y` de los JSON son valores crudos. Para mostrar un hexágono en un año dado usar `hexValue()`, que aplica el mismo ajuste. `BarrioCard` compara a propósito la serie cruda del barrio con la mediana cruda de la ciudad.
+- **Año:** `year` en los componentes es un índice en `meta.years`, no el año; `null` significa promedio de los veranos recientes (`meta.recent`). El verano N va de diciembre de N-1 a febrero de N.
+- **Barrio y localidad:** `barrios.json` mezcla los dos (`kind`). Las localidades tienen id desde 10000, agregan los hexágonos urbanos en un radio de `r` anillos H3 y no tienen `rank`. Los rankings filtran `kind === "barrio" && hx >= 3`.
+- **Asignación de hexágonos:** `hex.b` es el barrio más cercano a menos de 1,5 km, mientras que los promedios de cada barrio usan 0,8 km (o un anillo alrededor del nodo si es chico). Lo resaltado en el mapa puede no coincidir con los hexágonos promediados.
+- Los ids de barrio dependen del orden de los resultados de OpenStreetMap, por lo que pueden cambiar con `--refresh`. No usarlos como identificadores permanentes.
+- `hexes.json` contiene solo la mancha urbana; el resto del territorio se ve en el raster.
+- Si cambia la metodología en `build.py`, actualizar los textos de `web/src/app/como-se-hizo/page.tsx`: los umbrales y criterios están escritos ahí en prosa.
+
+### Caché del pipeline
+
+`pipeline/cache` se invalida solo por nombre de archivo. Si se cambian los límites, la resolución, el filtro de nubes o la máscara, correr con `--refresh`. `pixel_cells_r9.npy` ignora `--refresh`: si cambian los límites o `RES_DEG`, borrarlo a mano.
+
+## Arquitectura de la interfaz
+
+`components/Experience.tsx` es el dueño de todo el estado compartido (modo, año, barrio seleccionado, hover, foco de cámara) y lo pasa por props; el resto de los componentes no comparte estado entre sí. `ThermalMap` se carga con `dynamic` y `ssr: false` porque depende de WebGL.
+
+En `ThermalMap.tsx`:
+
+- Las capas de deck.gl (raster y hexágonos H3 extruidos) se dibujan dentro del contexto de MapLibre, debajo de las etiquetas (`beforeId`). Si un accessor depende de un valor nuevo, agregarlo a `updateTriggers` o la capa no se recalcula.
+- `focus` lleva `key: Date.now()` para poder volver a volar al mismo barrio. Tocar el mapa selecciona sin mover la cámara; elegir desde el buscador o una lista sí la mueve.
+- El `padding` de `flyTo` siempre debe ser un objeto completo: MapLibre lee `padding.top` aunque el valor sea `undefined`.
+- La animación de entrada respeta `prefers-reduced-motion`, y los controles aparecen recién con `onIntroDone`.
+
+El pronóstico (`HeatToday`) se pide a Open-Meteo directamente desde el navegador, sin clave. Mide temperatura del aire; el resto del sitio muestra temperatura de superficie. Mantener esa distinción en los textos.
+
+La interfaz, los comentarios y los mensajes de commit están en español rioplatense (voseo); los números se formatean con `fmt()` y `signed()` (es-AR).
