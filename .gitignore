@@ -1,6 +1,7 @@
 pipeline/.venv/
 pipeline/cache/
 pipeline/build.log
+pipeline/informe.md
 __pycache__/
 node_modules/
 .next/

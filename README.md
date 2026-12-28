@@ -1,6 +1,6 @@
 # Termómetro Urbano Tucumán
 
-Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de cada barrio en verano, medido con 13 veranos de imágenes satelitales Landsat (2014-2026).
+Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de cada barrio en verano, medido con imágenes satelitales Landsat de todos los veranos desde 2014.
 
 **[Ver el mapa](https://termometro-tucuman.vercel.app)** · [Cómo se hizo](https://termometro-tucuman.vercel.app/como-se-hizo)
 
@@ -45,6 +45,17 @@ python -m venv .venv
 ```
 
 La primera corrida descarga cerca de 200 escenas y puede tardar bastante. Los resultados intermedios quedan en `pipeline/cache`.
+
+### Sumar un verano
+
+Desde el 20 de marzo, cuando el verano ya está completo:
+
+```bash
+cd pipeline
+.venv/Scripts/python -u build.py --sumar-verano
+```
+
+Baja solo las imágenes del verano nuevo, regenera los datos y escribe `pipeline/informe.md` con lo que cambió y lo que hay que resolver antes de publicar.
 
 ## Tests
 
