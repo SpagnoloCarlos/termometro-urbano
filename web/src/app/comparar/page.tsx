@@ -7,6 +7,7 @@ import ShareButton from "@/components/ShareButton";
 import { SITE_NAME, SOCIAL_IMAGE } from "@/lib/site";
 import { barrioByParam, barrios, coolest, green, hottest, meta, neighbors } from "@/lib/static-data";
 import {
+  compareImagePath,
   comparePath,
   compareTemperature,
   cssGradient,
@@ -38,13 +39,17 @@ export async function generateMetadata({ searchParams }: PageProps<"/comparar">)
   const { a, b } = await readPair(searchParams);
   const title = a && b ? `${a.name} o ${b.name}: ¿dónde hace más calor?` : TITLE;
   const description = a && b ? `En verano, el suelo de ${a.name} llega a ${fmt(a.t)} °C y el de ${b.name}, a ${fmt(b.t)} °C.` : DESCRIPTION;
+  const images =
+    a && b
+      ? [{ url: compareImagePath(a.slug, b.slug), width: 1200, height: 630, alt: `${compareTemperature(a, b)}, en el suelo y en verano.` }]
+      : [SOCIAL_IMAGE];
   return {
     title: a && b ? { absolute: title } : title,
     description,
     // Hay miles de pares posibles: para los buscadores es una sola página
     alternates: { canonical: "/comparar" },
-    openGraph: { title, description, url: comparePath(a?.slug, b?.slug), type: "website", locale: "es_AR", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
-    twitter: { card: "summary_large_image", title, description, images: [SOCIAL_IMAGE] },
+    openGraph: { title, description, url: comparePath(a?.slug, b?.slug), type: "website", locale: "es_AR", siteName: SITE_NAME, images },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }
 

@@ -209,4 +209,8 @@ export function comparePath(a?: string, b?: string) {
   return query ? `/comparar?${query}` : "/comparar";
 }
 
+/** Imagen para redes de una comparación, con la versión de los datos para que no quede una vieja en caché. */
+export const compareImagePath = (a: string, b: string) =>
+  `/comparar/imagen?${new URLSearchParams({ a, b, v: process.env.NEXT_PUBLIC_DATA_VERSION ?? "" })}`;
+
 export const HEX_KM2 = 0.105; // superficie de un hexágono H3 resolución 9
