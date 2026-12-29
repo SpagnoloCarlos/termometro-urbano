@@ -1,7 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PHONE_PHRASES, PHRASES, phraseBag } from "@/lib/game/phrases";
+import { HOLD, KINDS, type Kind, TREAT_LIFE } from "@/lib/game/encounters";
+import { PHONE_PHRASES, PHRASES, phraseBag, SITUATIONS } from "@/lib/game/phrases";
 import { LEVELS } from "@/lib/game/levels";
 import { emptyProgress, isUnlocked, parseProgress, starsFor, totalStars, withResult } from "@/lib/game/progress";
 import { findPath } from "@/lib/game/route";
@@ -85,6 +86,78 @@ describe("desgaste", () => {
   });
 });
 
+describe("situaciones", () => {
+  /** Quien juega, a `gap` metros de una situación de ese tipo, en una vereda sin nadie más. */
+  function meeting(kind: Kind, gap: number) {
+    const world = worldOf(3);
+    const sim = new Simulation(world);
+    sim.crowd.people.length = sim.traffic.vehicles.length = 0;
+    const clear = (x: number, y: number) => world.canStand(x, y) && !world.road[world.index(x, y)] && world.greenAt(x, y) < 0;
+    for (const e of sim.encounters.all.filter((o) => o.kind === kind)) {
+      for (const a of [e.angle + Math.PI / 2, e.angle - Math.PI / 2]) {
+        const dir = { x: Math.cos(a), y: Math.sin(a) };
+        if (![0, 0.25, 0.5, 0.75, 1, 1.5].every((f) => clear(e.x + dir.x * gap * f, e.y + dir.y * gap * f))) continue;
+        [sim.x, sim.y] = [e.x + dir.x * gap, e.y + dir.y * gap];
+        sim.encounters.all.splice(0, Infinity, e);
+        return { sim, e, away: { ...dir, run: true }, towards: { x: -dir.x, y: -dir.y, run: true } };
+      }
+    }
+    throw new Error(`No hay lugar para probar ${kind}`);
+  }
+  const met = (sim: Simulation) => sim.said.filter((s) => s.what === "meet").length;
+
+  it.each(["dona", "hincha", "rifa", "achilata"] as const)("%s retiene unos segundos y después deja seguir", (kind) => {
+    const { sim, towards } = meeting(kind, 6);
+    while (!sim.held && sim.time < 5) sim.step(towards);
+    expect(met(sim)).toBe(1);
+    const { x, y, time, life } = sim;
+    while (sim.held) sim.step(towards);
+    expect(sim.time - time).toBeCloseTo(HOLD[kind], 1);
+    expect(Math.hypot(sim.x - x, sim.y - y)).toBeLessThan(0.8);
+    expect(sim.wasted).toBe(HOLD[kind]);
+    if (kind === "achilata") expect(life).toBeGreaterThan(98);
+    for (let i = 0; i < 120; i++) sim.step(towards);
+    expect(met(sim)).toBe(1); // la misma persona no vuelve a frenar
+  });
+
+  it("se zafa alejándose a tiempo", () => {
+    for (const kind of ["dona", "hincha", "rifa"] as const) {
+      const { sim, away } = meeting(kind, 8);
+      for (let i = 0; i < 90; i++) sim.step(away);
+      expect(sim.said.map((s) => s.what), kind).toContain("call");
+      expect(met(sim), kind).toBe(0);
+    }
+  });
+
+  it("el perro hace ir más lento, sin detener", () => {
+    const { sim, away } = meeting("perro", 5);
+    while (!sim.slowed && sim.time < 5) sim.step(still);
+    for (let i = 0; i < 30; i++) sim.step(away);
+    expect(sim.speed).toBeGreaterThan(3);
+    expect(sim.speed).toBeLessThan(6);
+  });
+
+  it("la bombucha moja a quien se queda quieto y se esquiva moviéndose", () => {
+    const hit = meeting("bombucha", 8);
+    hit.sim.life = 50;
+    for (let i = 0; i < 80; i++) hit.sim.step(still);
+    expect(met(hit.sim)).toBe(1);
+    expect(hit.sim.life).toBeGreaterThan(50 + TREAT_LIFE - 3);
+    const { sim, away } = meeting("bombucha", 6);
+    for (let i = 0; i < 80; i++) sim.step(sim.encounters.all[0].ball ? away : still);
+    expect(met(sim)).toBe(0);
+  });
+
+  it("las naranjas solo hacen resbalar a quien corre", () => {
+    const slip = (run: boolean) => {
+      const { sim, towards } = meeting("naranja", 5);
+      for (let i = 0; i < 90; i++) sim.step({ ...towards, run });
+      return met(sim);
+    };
+    expect([slip(true), slip(false)]).toEqual([1, 0]);
+  });
+});
+
 describe("bocinas", () => {
   /** Un vehículo que avanza por la calzada, con quien juega a `ahead` metros y corrido `side` hacia el costado. */
   function facing(ahead: number, side = 0) {
@@ -122,9 +195,9 @@ describe("bocinas", () => {
 
 describe("frases", () => {
   it("entran en el globo y no se repiten hasta usarlas todas", () => {
-    const all = [...PHRASES, ...PHONE_PHRASES];
+    const all = [...PHRASES, ...PHONE_PHRASES, ...KINDS.flatMap((k) => [...SITUATIONS[k].call, ...SITUATIONS[k].talk.flat(), ...SITUATIONS[k].miss])];
     expect(new Set(all).size).toBe(all.length);
-    for (const p of all) expect(p.length, p).toBeLessThanOrEqual(45);
+    for (const p of all) expect(p.length, p).toBeLessThanOrEqual(50);
     const next = phraseBag(PHRASES);
     const said = Array.from({ length: PHRASES.length * 3 }, next);
     expect(new Set(said.slice(0, PHRASES.length)).size).toBe(PHRASES.length);
@@ -232,6 +305,7 @@ describe.each(LEVELS)("nivel $id: $title", (level) => {
     const near = (list: { x: number; y: number }[]) => list.filter((o) => Math.hypot(o.x - sim.x, o.y - sim.y) < 200).length;
     expect(near(sim.traffic.vehicles)).toBeGreaterThan(5);
     expect(near(sim.crowd.people)).toBeGreaterThan(15);
+    expect(new Set(sim.encounters.all.map((e) => e.kind)).size).toBe(KINDS.length);
     for (let i = 0; i < 20 / STEP; i++) {
       sim.life = 100;
       sim.step(still);

@@ -59,6 +59,11 @@ export default function Juego() {
             Correr ahorra tiempo, pero cansa más por cada metro, y si chocás a alguien perdés vida. A la sombra perdés un tercio de la vida que perdés al sol, y en las plazas
             la recuperás. Ganás una estrella por llegar, otra por llegar con la mitad de la vida y otra por hacerlo a tiempo.
           </p>
+          <p className="sm:col-span-2">
+            En la vereda te pueden demorar una vecina con ganas de charlar, un hincha, el de la rifa, un perro o unos changuitos con
+            bombuchas. Los marca una flecha amarilla, que se pone roja cuando vienen hacia vos. Los que charlan no bajan a la calle, el
+            perro se cansa si corrés y la bombucha se esquiva cambiando de dirección. La achilata demora, pero refresca.
+          </p>
         </div>
 
         <h2 className="mt-14 font-display text-3xl font-bold leading-tight">Qué es real y qué no</h2>
@@ -68,7 +73,7 @@ export default function Juego() {
           la del aire. La sombra sigue la posición del sol en enero.
         </p>
         <p className="mt-4 max-w-2xl leading-[1.7] text-ash/90">
-          Los árboles, el tránsito, la gente, las calles cortadas, el agua y casi todas las alturas de los edificios son inventados o
+          Los árboles, el tránsito, la gente, los personajes, las calles cortadas, el agua y casi todas las alturas de los edificios son inventados o
           estimados. La barra de vida es una regla del juego, no una medida médica, y una plaza real puede no tener sombra ni
           agua. En <Link href="/como-se-hizo" className={linkClass}>Cómo se hizo</Link> están las fuentes y los límites de los datos.
         </p>

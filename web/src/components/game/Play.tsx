@@ -5,13 +5,13 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import ShareButton from "@/components/ShareButton";
 import { duration } from "@/lib/game/clock";
 import { drawMap, levelGradient } from "@/lib/game/colors";
-import type { Person } from "@/lib/game/crowd";
 import { LEVELS, type Level } from "@/lib/game/levels";
-import { PHONE_PHRASES, PHRASES, phraseBag } from "@/lib/game/phrases";
+import { PHONE_PHRASES, PHRASES, phraseBag, SITUATIONS } from "@/lib/game/phrases";
 import { LIFE_FOR_STAR, starsFor, type Best } from "@/lib/game/progress";
 import { Simulation, STEP, type GameEvent } from "@/lib/game/simulation";
 import { clockLabel } from "@/lib/game/sun";
 import { World, type LevelData } from "@/lib/game/world";
+import { HOLD, KINDS, type Kind } from "@/lib/game/encounters";
 import { dataUrl, fmt, type Meta } from "@/lib/thermal";
 import { GameScene } from "./GameScene";
 import Hud, { readHud, type HudState } from "./Hud";
@@ -28,12 +28,16 @@ declare global {
 }
 
 type Phase = "loading" | "error" | "nowebgl" | "preview" | "playing" | "paused" | "burning" | "won" | "lost";
-type Bubble = { id: number; text: string; person: Person; until: number };
+type Bubble = { id: number; text: string; person: { x: number; y: number }; height: number; from: number; until: number };
 type Loaded = { world: World; meta: Meta; map: HTMLCanvasElement };
 
 const BURN_MS = 2600; // lo que dura la animación antes del cartel de derrota
 const BUBBLE_SECONDS = 3;
 const BUBBLE_HEIGHT = 2.35; // metros: apenas arriba de la cabeza
+const bags = Object.fromEntries(
+  KINDS.map((k) => [k, { call: phraseBag(SITUATIONS[k].call), talk: phraseBag(SITUATIONS[k].talk), miss: phraseBag(SITUATIONS[k].miss) }]),
+) as Record<Kind, { call: () => string | undefined; talk: () => string[] | undefined; miss: () => string | undefined }>;
+const MEET_SOUNDS = { perro: "bark", bombucha: "splash", naranja: "slip" } as const;
 const nextPhrase = phraseBag(PHRASES);
 const nextPhonePhrase = phraseBag(PHONE_PHRASES);
 const KEYS: Record<string, [axis: "forward" | "right", value: number]> = {
@@ -62,9 +66,10 @@ const secondary = "rounded-full border border-line px-5 py-2.5 transition-colors
 function tutorial(sim: Simulation, touch: boolean) {
   if (sim.world.level.id !== 1) return null;
   if (sim.time < 7) return touch ? "Movete con la palanca y girá la cámara arrastrando" : "Movete con WASD o las flechas. Shift para correr";
-  if (sim.time < 15) return "La gente no se corre: si la chocás corriendo, perdés vida. Podés bajar a la calle, pero mirá si vienen autos";
-  if (sim.time < 23) return "A la sombra gastás un tercio. Buscá los árboles y la pared del lado oeste";
-  if (sim.time < 31) return "El punto amarillo del minimapa es la meta. El verde es donde se descansa";
+  if (sim.time < 13) return "La gente no se corre: si la chocás corriendo, perdés vida. Podés bajar a la calle, pero mirá si vienen autos";
+  if (sim.time < 20) return "Las flechas amarillas marcan a quienes te van a demorar. Los vecinos no bajan a la calle: pasá lejos o rápido";
+  if (sim.time < 26) return "A la sombra gastás un tercio. Buscá los árboles y la pared del lado oeste";
+  if (sim.time < 33) return "El punto amarillo del minimapa es la meta. El verde es donde se descansa";
   return null;
 }
 
@@ -94,6 +99,7 @@ export default function Play({
   const [hud, setHud] = useState<HudState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<Best | null>(null);
+  const [wasted, setWasted] = useState(0);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [round, setRound] = useState(0);
 
@@ -176,6 +182,7 @@ export default function Play({
     let frame = 0;
     let burningSince = 0;
     let talking: Bubble[] = [];
+    let pending: Bubble[] = []; // lo que sigue de cada charla
     let bubbleId = 0;
 
     const say = (list: Bubble[]) => {
@@ -187,7 +194,7 @@ export default function Play({
       for (const b of talking) {
         const el = bubbleEls.current.get(b.id);
         if (!el) continue;
-        const at = view.screenAt(b.person.x, b.person.y, BUBBLE_HEIGHT);
+        const at = view.screenAt(b.person.x, b.person.y, b.height);
         el.style.visibility = at ? "visible" : "hidden";
         if (!at) continue;
         const half = el.offsetWidth / 2 + 8;
@@ -203,6 +210,7 @@ export default function Play({
       if (sim.status === "won") {
         const r = { stars: starsFor(life, time, level.target), time, life };
         setResult(r);
+        setWasted(Math.round(sim.wasted));
         onResult(level.id, r);
       }
       setHud(readHud(sim));
@@ -238,7 +246,28 @@ export default function Play({
         for (const v of sim.honks.splice(0)) sound.current?.honk(v, sim, view.yaw);
         for (const person of sim.bumped.splice(0)) {
           const text = person.distracted ? nextPhonePhrase() : nextPhrase();
-          say([...talking.filter((b) => b.person !== person), { id: bubbleId++, text, person, until: sim.time + BUBBLE_SECONDS }]);
+          say([...talking.filter((b) => b.person !== person), { id: bubbleId++, text, person, height: BUBBLE_HEIGHT, from: sim.time, until: sim.time + BUBBLE_SECONDS }]);
+        }
+        for (const { who, what } of sim.said.splice(0)) {
+          const { kind } = who;
+          const said = bags[kind][what === "meet" ? "talk" : what]() ?? [];
+          const lines = typeof said === "string" ? [said] : said;
+          const each = what === "meet" ? Math.max(1.8, HOLD[kind] / Math.max(1, lines.length)) : 2;
+          const height = kind === "perro" ? 1.4 : kind === "bombucha" ? 1.9 : BUBBLE_HEIGHT;
+          pending = [
+            ...pending.filter((b) => b.person !== who),
+            ...lines.map((text, i) => ({ id: bubbleId++, text, person: who, height, from: sim.time + i * each, until: sim.time + (i + 1) * each })),
+          ];
+          if (what === "meet") {
+            sound.current?.event(kind in MEET_SOUNDS ? MEET_SOUNDS[kind as keyof typeof MEET_SOUNDS] : "talk");
+            setMessage(SITUATIONS[kind].message);
+            messageUntil = now + 3200;
+          } else if (what === "call" && (kind === "perro" || kind === "achilata")) sound.current?.event(kind === "perro" ? "bark" : "bell");
+        }
+        const due = pending.filter((b) => b.from <= sim.time);
+        if (due.length) {
+          pending = pending.filter((b) => b.from > sim.time);
+          say([...talking.filter((b) => !due.some((d) => d.person === b.person)), ...due]);
         }
         if (talking.some((b) => b.until < sim.time)) say(talking.filter((b) => b.until >= sim.time));
         if (messageUntil < now) setMessage(tutorial(sim, touch));
@@ -254,6 +283,7 @@ export default function Play({
           sound.current?.event("burn");
           setMessage(null);
           say([]);
+          pending = [];
           setHud(readHud(sim));
           setPhase("burning");
         }
@@ -466,6 +496,7 @@ export default function Play({
           <ul className="mt-4 space-y-1 text-ash/90">
             <li>Vida al llegar: {Math.ceil(result.life)} {result.life < LIFE_FOR_STAR && <span className="text-mist">(con {LIFE_FOR_STAR} ganás otra estrella)</span>}</li>
             <li>Tiempo: {duration(result.time)} {result.time > level.target && <span className="text-mist">(con {duration(level.target)} ganás otra estrella)</span>}</li>
+            {wasted > 0 && <li>Perdiste {wasted} segundos entre charlas, perros y bombuchas</li>}
           </ul>
           <p className="mt-4 text-sm">
             <Link href={`/barrio/${level.barrio}`} className="underline decoration-line underline-offset-4 hover:decoration-heat">

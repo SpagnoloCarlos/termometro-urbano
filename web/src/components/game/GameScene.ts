@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GREEN, levelColor, type RGB } from "@/lib/game/colors";
+import { KINDS, type Encounter, type Kind } from "@/lib/game/encounters";
 import type { Simulation } from "@/lib/game/simulation";
 import type { Sun } from "@/lib/game/sun";
 import { vehicleSize } from "@/lib/game/traffic";
@@ -51,6 +52,53 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, h
   return g;
 }
 
+/** Pinta de un color toda una forma, para unirla con otras en una sola pieza. */
+function paint(g: THREE.BufferGeometry, hex: string) {
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count;
+  return g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+}
+const ball = (r: number, x: number, y: number, z: number, hex: string) => paint(new THREE.SphereGeometry(r, 8, 6).translate(x, y, z), hex);
+
+/** Lo que distingue a cada personaje, además del cuerpo. Mira hacia +x. */
+const PROPS: Record<Kind, () => THREE.BufferGeometry[]> = {
+  dona: () => [
+    paint(new THREE.CylinderGeometry(0.24, 0.46, 0.85, 10).translate(0, 0.72, 0), "#d94f7a"), // pollera
+    paint(new THREE.SphereGeometry(0.2, 10, 8).translate(-0.02, 1.76, 0), "#e9e2f2"), ball(0.11, -0.16, 1.94, 0, "#e9e2f2"), // rodete
+    ball(0.17, 0.05, 1.7, 0, "#e0ab85"),
+    box(0.34, 0.36, 0.14, 0.02, 0.72, 0.5, "#fa9628"), // bolsa de los mandados
+  ],
+  hincha: () => [
+    paint(new THREE.CylinderGeometry(0.38, 0.38, 0.4, 14).rotateX(Math.PI / 2).translate(0.5, 1.1, 0), "#f4f0ff"), // bombo
+    paint(new THREE.CylinderGeometry(0.4, 0.4, 0.07, 14).rotateX(Math.PI / 2).translate(0.5, 1.1, 0.2), "#e6463f"),
+    paint(new THREE.CylinderGeometry(0.4, 0.4, 0.07, 14).rotateX(Math.PI / 2).translate(0.5, 1.1, -0.2), "#e6463f"),
+    paint(new THREE.CylinderGeometry(0.17, 0.2, 0.13, 10).translate(0, 1.87, 0), "#e6463f"), box(0.2, 0.03, 0.26, 0.24, 1.82, 0, "#e6463f"), // gorra
+  ],
+  rifa: () => [box(0.05, 0.36, 0.5, 0.42, 1.2, 0, "#fffbe0"), box(0.03, 0.06, 0.4, 0.46, 1.3, 0, "#d94f7a"), box(0.03, 0.06, 0.4, 0.46, 1.18, 0, "#8f7fd6"), box(0.5, 0.3, 0.3, 0, 1, 0.42, "#5b3a6b")],
+  achilata: () => [
+    box(0.75, 0.75, 1.5, 0.95, 0.85, 0, "#f4f0ff"), box(0.77, 0.2, 1.52, 0.95, 0.95, 0, "#e23a5e"), box(0.6, 0.12, 1.2, 0.95, 1.28, 0, "#8f7fd6"),
+    paint(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 12).rotateX(Math.PI / 2).translate(0.95, 0.28, 0.8), "#0d0826"),
+    paint(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 12).rotateX(Math.PI / 2).translate(0.95, 0.28, -0.8), "#0d0826"),
+    paint(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6).translate(0.95, 1.9, 0), "#e9e2f2"),
+    paint(new THREE.ConeGeometry(1.25, 0.45, 8).translate(0.95, 2.65, 0), "#e23a5e"), // sombrilla
+    paint(new THREE.CylinderGeometry(0.17, 0.2, 0.16, 10).translate(0, 1.87, 0), "#fffbe0"),
+  ],
+  perro: () => [
+    box(0.75, 0.32, 0.3, 0, 0.55, 0, "#c08a55"), box(0.32, 0.3, 0.28, 0.48, 0.78, 0, "#c08a55"), box(0.2, 0.14, 0.16, 0.7, 0.71, 0, "#5b3a2b"),
+    box(0.08, 0.16, 0.07, 0.42, 0.98, 0.1, "#5b3a2b"), box(0.08, 0.16, 0.07, 0.42, 0.98, -0.1, "#5b3a2b"), box(0.3, 0.08, 0.08, -0.48, 0.76, 0, "#c08a55"),
+    ...[-0.28, 0.28].flatMap((x) => [-0.1, 0.1].map((z) => box(0.09, 0.42, 0.09, x, 0.21, z, "#8a5f3a"))),
+  ],
+  bombucha: () => [paint(new THREE.CylinderGeometry(0.2, 0.16, 0.32, 10).translate(0.1, 0.9, 0.5), "#fce15a"), ball(0.12, 0.1, 1.1, 0.46, "#5fd4ff"), ball(0.11, 0.16, 1.1, 0.58, "#ff8fb0")],
+  naranja: () => [[0, 0], [0.45, 0.3], [-0.4, 0.4], [0.15, -0.5], [-0.55, -0.25], [0.7, -0.2]].map(([x, z]) => ball(0.13, x, 0.22, z, "#ff9420"))
+    .concat(paint(new THREE.CylinderGeometry(0.95, 0.95, 0.02, 14).translate(0, 0.13, 0), "#b5561c")),
+};
+const WHO: Record<Kind, { shirt: THREE.Color; size: number } | null> = {
+  dona: { shirt: new THREE.Color("#b48be8"), size: 0.95 }, hincha: { shirt: new THREE.Color("#f4f0ff"), size: 1.08 }, rifa: { shirt: new THREE.Color("#8f7fd6"), size: 1 },
+  achilata: { shirt: new THREE.Color("#fffbe0"), size: 1.02 }, bombucha: { shirt: new THREE.Color("#ff8f6b"), size: 0.76 }, perro: null, naranja: null,
+};
+const PER_KIND = 24; // de cada personaje, a la vez en pantalla
+const WARNING = palette("#fce15a", "#ff5a3c"); // esperando, viniendo
+
 /** Vuelve transparente, con un tramado, lo que queda entre la cámara y la persona. */
 function seeThrough(material: THREE.Material, clear: { value: number }) {
   material.onBeforeCompile = (shader) => {
@@ -85,6 +133,9 @@ export class GameScene {
   private readonly cars: THREE.InstancedMesh;
   private readonly buses: THREE.InstancedMesh;
   private readonly people: Record<"torso" | "head" | "legs", THREE.InstancedMesh>;
+  private readonly props = {} as Record<Kind, THREE.InstancedMesh>;
+  private readonly markers: THREE.InstancedMesh;
+  private readonly balls: THREE.InstancedMesh;
   private readonly frustum = new THREE.Frustum();
   private readonly sphere = new THREE.Sphere();
   private readonly chunks: { x: number; y: number; meshes: THREE.Object3D[] }[] = [];
@@ -96,6 +147,8 @@ export class GameScene {
   private distance = 9;
   private readonly clear = { value: 9 };
   private stride = 0;
+  private aside = 0; // giro de la cámara durante una charla, aparte de yaw para no cambiar los controles
+  private asideTo = 0;
   private burn = 0; // segundos en llamas
   private readonly flames: THREE.InstancedMesh;
   private readonly fireLight = new THREE.PointLight("#ff8a2a", 0, 16, 1.4);
@@ -143,6 +196,11 @@ export class GameScene {
     this.cars = this.addVehicles(false, sim.traffic.vehicles.length - buses);
     this.buses = this.addVehicles(true, buses);
     this.people = this.addPeople(Math.min(MAX_PEOPLE, sim.crowd.people.length));
+    const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (const k of KINDS) this.props[k] = this.addCrowdMesh(mergeGeometries(PROPS[k]()), painted, PER_KIND);
+    this.markers = this.addCrowdMesh(new THREE.ConeGeometry(0.2, 0.42, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ fog: false }), PER_KIND * 2);
+    this.markers.castShadow = false;
+    this.balls = this.addCrowdMesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshLambertMaterial({ color: "#5fd4ff", emissive: "#1c7fb8" }), 8);
     if (!reducedMotion) this.sparks = this.addSparks();
     this.resize();
     this.follow(sim, 1);
@@ -561,6 +619,22 @@ export class GameScene {
       this.burn += dt;
       if (!this.reducedMotion && this.burn < FALL_AT) this.yaw += dt * 0.7;
     }
+    if (sim.held > 0 && !this.reducedMotion) {
+      // Se corre al costado con más lugar, para ver a los dos
+      if (!this.asideTo) {
+        const room = (side: number) => {
+          const a = this.yaw + side;
+          let d = 0;
+          while (d < 9 && !this.world.roof[this.world.index(sim.x - Math.cos(a) * d, sim.y - Math.sin(a) * d)]) d += 0.5;
+          return d;
+        };
+        const off = sim.heading - this.yaw;
+        const turn = Math.atan2(Math.sin(off), Math.cos(off));
+        const sides = [turn + 1, turn - 1].map((a) => Math.atan2(Math.sin(a), Math.cos(a)));
+        this.asideTo = sides.sort((a, b) => room(b) - Math.abs(b) - (room(a) - Math.abs(a)))[0];
+      }
+    } else this.asideTo = 0;
+    this.aside += (this.asideTo - this.aside) * Math.min(1, dt * 5);
     this.animateRunner(sim, dt);
     this.animateFire(sim);
     this.follow(sim, dt);
@@ -574,7 +648,8 @@ export class GameScene {
     const eye = 2.1;
     this.target.set(sim.x, eye, sim.y);
     const back = Math.cos(this.pitch), up = Math.sin(this.pitch);
-    const bx = -Math.cos(this.yaw) * back, bz = -Math.sin(this.yaw) * back;
+    const yaw = this.yaw + this.aside;
+    const bx = -Math.cos(yaw) * back, bz = -Math.sin(yaw) * back;
     let free = this.burn > 0 ? 5.5 : 10.5; // en llamas, se acerca
     for (let d = 0.6; d <= free; d += 0.35) {
       const roof = this.world.roof[this.world.index(sim.x + bx * d, sim.y + bz * d)];
@@ -706,10 +781,8 @@ export class GameScene {
     });
 
     let n = 0;
-    for (const p of sim.crowd.near) {
-      if (n >= torso.instanceMatrix.count) break;
-      if (!this.visible(p.x, p.y, 3.5, PEOPLE_FAR)) continue;
-      const size = 1.02 + p.look * 0.2;
+    const addPerson = (p: { x: number; y: number; angle: number; speed: number; stride: number }, look: number, size: number, shirt: THREE.Color) => {
+      if (n >= torso.instanceMatrix.count) return;
       const swing = p.speed > 0 ? Math.sin(p.stride * 2.6) * 0.55 : 0;
       dummy.scale.setScalar(size);
       dummy.position.set(p.x, 0, p.y);
@@ -717,24 +790,63 @@ export class GameScene {
       dummy.updateMatrix();
       torso.setMatrixAt(n, dummy.matrix);
       head.setMatrixAt(n, dummy.matrix);
-      torso.setColorAt(n, SHIRTS[Math.floor(p.look * 97) % SHIRTS.length]);
-      head.setColorAt(n, SKINS[Math.floor(p.look * 41) % SKINS.length]);
+      torso.setColorAt(n, shirt);
+      head.setColorAt(n, SKINS[Math.floor(look * 41) % SKINS.length]);
       for (const side of [0, 1]) {
         const z = (side ? 0.11 : -0.11) * size;
         dummy.position.set(p.x - Math.sin(p.angle) * z, 0.88 * size, p.y + Math.cos(p.angle) * z);
         dummy.rotation.z = side ? swing : -swing;
         dummy.updateMatrix();
         legs.setMatrixAt(n * 2 + side, dummy.matrix);
-        legs.setColorAt(n * 2 + side, TROUSERS[Math.floor(p.look * 29) % TROUSERS.length]);
+        legs.setColorAt(n * 2 + side, TROUSERS[Math.floor(look * 29) % TROUSERS.length]);
       }
       n++;
+    };
+    this.drawEncounters(sim, addPerson);
+    for (const p of sim.crowd.near) {
+      if (this.visible(p.x, p.y, 3.5, PEOPLE_FAR)) addPerson(p, p.look, 1.02 + p.look * 0.2, SHIRTS[Math.floor(p.look * 97) % SHIRTS.length]);
     }
     torso.count = head.count = n;
     legs.count = n * 2;
     dummy.scale.setScalar(1);
-    for (const mesh of [cars, buses, torso, head, legs]) {
+    for (const mesh of [cars, buses, torso, head, legs, this.markers, this.balls, ...Object.values(this.props)]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
+    }
+  }
+
+  /** Vecinos, vendedores, perros y demás: el cuerpo es el de cualquier peatón, más lo propio de cada uno. */
+  private drawEncounters(sim: Simulation, addPerson: (p: Encounter, look: number, size: number, shirt: THREE.Color) => void) {
+    const { dummy, markers, balls } = this;
+    markers.count = balls.count = 0;
+    for (const k of KINDS) this.props[k].count = 0;
+    const put = (mesh: THREE.InstancedMesh, tint: THREE.Color) => {
+      if (mesh.count >= mesh.instanceMatrix.count) return;
+      dummy.updateMatrix();
+      mesh.setMatrixAt(mesh.count, dummy.matrix);
+      mesh.setColorAt(mesh.count++, tint);
+    };
+    for (const e of sim.encounters.near) {
+      if (e.ball) {
+        const { from, to, t } = e.ball;
+        dummy.scale.setScalar(1);
+        dummy.rotation.set(0, 0, 0);
+        dummy.position.set(from[0] + (to[0] - from[0]) * t, 1.5 * (1 - t) + 1 * t + Math.sin(t * Math.PI) * 1.6, from[1] + (to[1] - from[1]) * t);
+        put(balls, WHITE);
+      }
+      if (!this.visible(e.x, e.y, 4, PEOPLE_FAR)) continue;
+      const who = WHO[e.kind];
+      if (who) addPerson(e, e.look, who.size, who.shirt);
+      const barking = e.kind === "perro" && sim.slowed > 0 && e.state === "done";
+      dummy.scale.setScalar(who?.size ?? (e.kind === "perro" ? 1.15 : 1));
+      dummy.position.set(e.x, who ? 0 : Math.abs(Math.sin(barking && !this.reducedMotion ? sim.time * 14 : e.stride * 1.8)) * 0.14, e.y);
+      dummy.rotation.set(0, -e.angle, 0);
+      put(this.props[e.kind], WHITE);
+      if (e.state === "done" || e.kind === "naranja") continue;
+      const top = e.kind === "achilata" ? 3.4 : e.kind === "perro" ? 1.7 : 2.55 * (who?.size ?? 1);
+      dummy.scale.setScalar(1);
+      dummy.position.y = top + (this.reducedMotion ? 0 : Math.sin(sim.time * 4 + e.look * 6) * 0.1);
+      put(markers, WARNING[e.state === "coming" ? 1 : 0]);
     }
   }
 

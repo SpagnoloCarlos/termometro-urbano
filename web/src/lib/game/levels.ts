@@ -20,6 +20,7 @@ export type Level = {
   closures: Point[];
   traffic: number; // metros entre vehículos en las calles principales: menos es más tránsito
   crowd: number; // metros de vereda por cada peatón o grupo
+  encounters: number; // metros de vereda entre situaciones que hacen perder tiempo
 };
 
 export const LEVELS: Level[] = [
@@ -40,6 +41,7 @@ export const LEVELS: Level[] = [
     closures: [],
     traffic: 150,
     crowd: 40,
+    encounters: 130,
   },
   {
     id: 2,
@@ -52,12 +54,13 @@ export const LEVELS: Level[] = [
     start: [760, 1105],
     goal: [540, 130],
     goalName: "El Bosque",
-    drain: 0.48,
+    drain: 0.42,
     target: 235,
     water: [[620, 620], [150, 560]],
     closures: [],
     traffic: 95,
     crowd: 32,
+    encounters: 140,
   },
   {
     id: 3,
@@ -76,6 +79,7 @@ export const LEVELS: Level[] = [
     closures: [],
     traffic: 75,
     crowd: 27,
+    encounters: 125,
   },
   {
     id: 4,
@@ -94,6 +98,7 @@ export const LEVELS: Level[] = [
     closures: [[838, 685], [841, 370], [523, 454]],
     traffic: 74,
     crowd: 23,
+    encounters: 115,
   },
   {
     id: 5,
@@ -106,11 +111,12 @@ export const LEVELS: Level[] = [
     start: [100, 760],
     goal: [1690, 650],
     goalName: "Parque 9 de Julio",
-    drain: 0.22,
+    drain: 0.21,
     target: 340,
     water: [[1000, 790], [1290, 690], [1530, 735]],
     closures: [[1459, 808], [1087, 649]],
     traffic: 80,
     crowd: 21,
+    encounters: 110,
   },
 ];

@@ -17,6 +17,18 @@ Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de c
 - Jugar a [Cruzar la siesta](https://termometro-tucuman.vercel.app/juego): un juego 3D en calles reales de Tucumán, con cinco niveles, en el que hay que buscar sombra y plazas para no sufrir un golpe de calor.
 - Descargar los [datos por barrio](https://termometro-tucuman.vercel.app/datos/barrios.csv) en una planilla.
 
+## El juego: Cruzar la siesta
+
+Hay que cruzar cinco zonas reales de la ciudad, de Yerba Buena al Parque 9 de Julio, en plena tarde de enero y antes de que se acabe la vida.
+
+- **El calor manda:** el desgaste depende de la temperatura del suelo medida por satélite, de la sombra y de si se corre. En las plazas se recupera vida, y desde el segundo nivel hay botellas de agua.
+- **Tránsito:** autos y colectivos no frenan, pero tocan bocina a quien está en la calle.
+- **Peatones:** no se corren. A quien se los lleva por delante le contestan con frases tucumanas.
+- **Situaciones al azar:** una vecina con ganas de charlar, un hincha, el de la rifa, el achilatero, un perro, bombuchas y naranjas agrias en la vereda. Demoran, y todas se pueden esquivar.
+- **Estrellas:** una por llegar, otra por llegar con la mitad de la vida y otra por hacerlo a tiempo.
+
+Las calles, las plazas y el calor son reales; los árboles, la gente y casi todas las alturas son estimados o inventados. Se juega con teclado y mouse, o con controles táctiles en el celular.
+
 ## Cómo funciona
 
 El proyecto tiene dos partes:

@@ -122,10 +122,14 @@ En `ThermalMap.tsx`:
 ### El juego (`/juego`)
 
 - `lib/game/` tiene las reglas, sin gráficos ni React: `Simulation` avanza a paso fijo de 1/60 s sobre las grillas de 1 metro de `World`. `components/game/GameScene.ts` solo dibuja ese estado con three.js. La sombra que quita desgaste se calcula en `World.shaded()` y la que se ve, con el mapa de sombras: comparten la dirección de `sunAt()` y `CANOPY_HEIGHT`.
-- La dificultad está en `levels.ts` (`drain`, `target`, `traffic`, `crowd`, agua, cortes). `tests/unit/game.test.ts` juega cada nivel con un bot: planificando se consiguen tres estrellas, y del 2 al 5 correr por el camino más corto pierde. Después de tocar datos o reglas, correrlo; si falla tras `juego.py --calor`, ajustar `drain`.
+- La dificultad está en `levels.ts` (`drain`, `target`, `traffic`, `crowd`, `encounters`, agua, cortes; en `traffic`, `crowd` y `encounters`, un número más bajo significa más cantidad). `tests/unit/game.test.ts` juega cada nivel con un bot: planificando se consiguen tres estrellas, y del 2 al 5 correr por el camino más corto pierde. Después de tocar datos o reglas, correrlo; si falla tras `juego.py --calor`, ajustar `drain`.
 - Hay cientos de vehículos (`traffic.ts`) y miles de peatones (`crowd.ts`), pero solo se calculan en detalle los cercanos, y `GameScene.drawMoving()` manda a la placa de video únicamente los que entran en cámara. Cualquier objeto móvil nuevo tiene que pasar por ahí.
-- Lo que solo se muestra o suena (`bumped`, `honks`) queda en listas de `Simulation` que `Play` vacía en cada cuadro; los mensajes con texto van por `events`.
-- Las frases de los peatones chocados están en `lib/game/phrases.ts` (hasta 45 caracteres, sin malas palabras). El globo es HTML sobre el canvas y sigue a la persona con `GameScene.screenAt()`.
+- `encounters.ts` reparte las situaciones que hacen perder tiempo (vecina, hincha, rifa, achilata, perro, bombucha, naranjas), una cada `encounters` metros de vereda según el nivel. Para sumar una: `KINDS`, `HOLD` y `SIGHT` ahí, sus textos en `SITUATIONS` (`phrases.ts`) y su aspecto en `PROPS` y `WHO` (`GameScene.ts`). Todas se tienen que poder esquivar, y los que charlan (`talks()`) no bajan a la calle. Cada intento usa otra semilla, así que cambian de lugar.
+- Lo que solo se muestra o suena (`bumped`, `honks`, `said`) queda en listas de `Simulation` que `Play` vacía en cada cuadro. Los avisos de texto salen de `MESSAGES` (por `events`) o del `message` de cada situación.
+- Los vehículos no frenan: tocan bocina (`honk()`) a quien está en la calzada y a unos 2 segundos de ser alcanzado.
+- Todo lo que dice la gente está en `lib/game/phrases.ts`, en tucumano, sin malas palabras y con hasta 50 caracteres para que entre en el globo. El globo es HTML sobre el canvas y sigue a la persona con `GameScene.screenAt()`.
+- Al quedarse sin vida pasa por la fase `burning` (el personaje en llamas, `BURN_MS`) antes de `lost`. En las charlas la cámara gira con `aside`, aparte de `yaw`, porque `yaw` define hacia dónde se camina.
+- Los efectos de sonido se generan con Web Audio en `sound.ts`, sin archivos.
 - three.js se descarga recién al elegir un nivel (`Play` va con `dynamic`): no importarlo desde `Game.tsx` ni desde `lib/game`.
 - Cada intento crea su canvas y al terminar libera el contexto WebGL. Al ocultarse la página se cierra la partida.
 - El progreso se guarda en `localStorage` (`cruzar-la-siesta`). `window.__siesta` es el acceso de los tests de navegador a la partida.

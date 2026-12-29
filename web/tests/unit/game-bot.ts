@@ -89,7 +89,7 @@ export function play(id: number, plan: Plan, seed = 1) {
         }
       }
       const run = plan.run === "always" || (plan.run === "shade" && (sim.shaded || onRoad) && !close && sim.time > straightUntil);
-      if (danger) progressAt += STEP;
+      if (danger || sim.held > 0 || sim.slowed > 0) progressAt += STEP;
       sim.step(danger ? { x: 0, y: 0, run: false } : { x: ux, y: uy, run });
       if (sim.time > 900) throw new Error(`Nivel ${id}: trabado en ${sim.x}, ${sim.y}`);
     }
