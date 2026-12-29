@@ -31,6 +31,7 @@ jobs:
 
           - [ ] Crear una rama desde `master`.
           - [ ] En `pipeline/`, correr `.venv/Scripts/python -u build.py --sumar-verano`.
+          - [ ] Correr también `.venv/Scripts/python juego.py --calor`, que actualiza la temperatura en el juego.
           - [ ] Revisar `pipeline/informe.md` y resolver lo que marque.
           - [ ] En `web/`, correr `npm test`, `npm run build` y `npm run test:e2e`.
           - [ ] Abrir el pull request con el informe como descripción.

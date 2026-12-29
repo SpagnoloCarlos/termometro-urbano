@@ -224,6 +224,10 @@ export default function Experience({ intro }: { intro: Intro }) {
                       Ranking de barrios
                     </Link>
                     {" · "}
+                    <Link href="/juego" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
+                      Jugar
+                    </Link>
+                    {" · "}
                     <a href="#sobre-el-mapa" className="whitespace-nowrap text-ash underline decoration-mist underline-offset-4 hover:decoration-heat">
                       Más datos
                     </a>

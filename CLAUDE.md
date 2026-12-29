@@ -28,6 +28,7 @@ python -m venv .venv
 .venv/Scripts/python -u build.py                # usa pipeline/cache si existe
 .venv/Scripts/python -u build.py --sumar-verano # agrega el verano siguiente (desde el 20 de marzo) y escribe informe.md
 .venv/Scripts/python -u build.py --refresh      # vuelve a bajar todo
+.venv/Scripts/python juego.py                   # escenarios del juego; con --calor solo actualiza la temperatura
 .venv/Scripts/python informe.py                 # compara los datos generados con el último commit
 ```
 
@@ -43,7 +44,7 @@ Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e i
 
 ### Actualización anual
 
-La lista de veranos sale de `meta.json` ya publicado; `--sumar-verano` agrega uno solo y no vuelve a consultar OpenStreetMap si hay caché. Pasos: rama nueva, `build.py --sumar-verano`, revisar `pipeline/informe.md` (ignorado por git) y resolver lo pendiente, `npm test`, build, tests de navegador y pull request con el informe como descripción. Para repetirlo, primero descartar los cambios de `web/public/data`: si no, toma el verano recién agregado como publicado. En una computadora sin `pipeline/cache` se baja todo de nuevo, incluidos los barrios de OpenStreetMap, que pueden haber cambiado.
+La lista de veranos sale de `meta.json` ya publicado; `--sumar-verano` agrega uno solo y no vuelve a consultar OpenStreetMap si hay caché. Pasos: rama nueva, `build.py --sumar-verano`, `juego.py --calor`, revisar `pipeline/informe.md` (ignorado por git) y resolver lo pendiente, `npm test`, build, tests de navegador y pull request con el informe como descripción. Para repetirlo, primero descartar los cambios de `web/public/data`: si no, toma el verano recién agregado como publicado. En una computadora sin `pipeline/cache` se baja todo de nuevo, incluidos los barrios de OpenStreetMap, que pueden haber cambiado.
 
 `.github/workflows/recordatorio.yml` abre un issue con estos pasos cada 20 de marzo. GitHub desactiva las tareas programadas de un repositorio público después de 60 días sin actividad: si pasó, volver a activarla con `gh workflow enable recordatorio.yml`.
 
@@ -84,6 +85,10 @@ Los años, los límites, la paleta y el rango de color salen de `meta.json`; no 
 - `hexes.json` contiene solo la mancha urbana; el resto del territorio se ve en el raster.
 - Si cambia la metodología en `build.py`, actualizar los textos de `web/src/app/como-se-hizo/page.tsx`: los umbrales y criterios están escritos ahí en prosa.
 
+### Datos del juego
+
+`pipeline/juego.py` escribe `juego_<1..5>.json` (tipo `LevelData` en `web/src/lib/game/world.ts`): metros locales, `x` hacia el este e `y` hacia el sur, con origen en la esquina noroeste de cada zona. Calles, plazas y calor son reales; lotes, casi todas las alturas y árboles son estimados con semilla fija. Cambiar los límites de una zona corre el origen, y con él todas las posiciones de `levels.ts`.
+
 ### Caché del pipeline
 
 `pipeline/cache` se invalida solo por nombre de archivo. Si se cambian los límites, la resolución, el filtro de nubes o la máscara, correr con `--refresh`. `pixel_cells_r9.npy` ignora `--refresh`: si cambian los límites o `RES_DEG`, borrarlo a mano.
@@ -113,6 +118,17 @@ En `ThermalMap.tsx`:
 - `focus` lleva `key: Date.now()` para poder volver a volar al mismo barrio. Tocar el mapa selecciona sin mover la cámara; elegir desde el buscador o una lista sí la mueve.
 - El `padding` de `flyTo` siempre debe ser un objeto completo: MapLibre lee `padding.top` aunque el valor sea `undefined`.
 - La animación de entrada respeta `prefers-reduced-motion`, y los controles aparecen recién con `onIntroDone`.
+
+### El juego (`/juego`)
+
+- `lib/game/` tiene las reglas, sin gráficos ni React: `Simulation` avanza a paso fijo de 1/60 s sobre las grillas de 1 metro de `World`. `components/game/GameScene.ts` solo dibuja ese estado con three.js. La sombra que quita desgaste se calcula en `World.shaded()` y la que se ve, con el mapa de sombras: comparten la dirección de `sunAt()` y `CANOPY_HEIGHT`.
+- La dificultad está en `levels.ts` (`drain`, `target`, `traffic`, `crowd`, agua, cortes). `tests/unit/game.test.ts` juega cada nivel con un bot: planificando se consiguen tres estrellas, y del 2 al 5 correr por el camino más corto pierde. Después de tocar datos o reglas, correrlo; si falla tras `juego.py --calor`, ajustar `drain`.
+- Hay cientos de vehículos (`traffic.ts`) y miles de peatones (`crowd.ts`), pero solo se calculan en detalle los cercanos, y `GameScene.drawMoving()` manda a la placa de video únicamente los que entran en cámara. Cualquier objeto móvil nuevo tiene que pasar por ahí.
+- three.js se descarga recién al elegir un nivel (`Play` va con `dynamic`): no importarlo desde `Game.tsx` ni desde `lib/game`.
+- Cada intento crea su canvas y al terminar libera el contexto WebGL. Al ocultarse la página se cierra la partida.
+- El progreso se guarda en `localStorage` (`cruzar-la-siesta`). `window.__siesta` es el acceso de los tests de navegador a la partida.
+- `public/juego-fondo.webp` y `public/juego-redes.jpg` son capturas del juego: si cambia mucho su aspecto, rehacerlas.
+- Los consejos de la derrota salen del Ministerio de Salud (enlace en `Play.tsx`): no agregar recomendaciones médicas sin fuente.
 
 El pronóstico (`HeatToday`) se pide a Open-Meteo directamente desde el navegador, sin clave. Mide temperatura del aire; el resto del sitio muestra temperatura de superficie. Mantener esa distinción en los textos.
 
