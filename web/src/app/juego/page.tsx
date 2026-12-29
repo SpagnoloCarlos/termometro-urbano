@@ -12,7 +12,7 @@ const IMAGE = {
   url: "/juego-redes.jpg",
   width: 1200,
   height: 630,
-  alt: "Una persona corre por una calle de Tucumán vista con colores de cámara térmica. Título: Cruzar la siesta.",
+  alt: "Una persona corre por una calle de Tucumán vista con colores de cámara térmica, entre autos, un perro y un carrito de achilata. Título: Cruzar la siesta.",
 };
 
 export const metadata: Metadata = {
