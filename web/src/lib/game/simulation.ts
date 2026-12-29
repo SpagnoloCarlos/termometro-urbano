@@ -1,7 +1,7 @@
 // Reglas del juego, sin gráficos: avanza a paso fijo para que el resultado no dependa de los cuadros por segundo.
 import { BODY, Crowd, type Person } from "./crowd";
 import { sunAt, type Sun } from "./sun";
-import { Traffic } from "./traffic";
+import { Traffic, type Vehicle } from "./traffic";
 import type { World } from "./world";
 
 export const STEP = 1 / 60;
@@ -20,6 +20,9 @@ const BUMP_SECONDS = 0.45;
 const UPSET_SECONDS = 1.4;
 const GLANCE = 1.1; // metros que se desvía hacia un costado al chocar a alguien
 const SAFE_SECONDS = 2.5; // después de un choque no puede haber otro enseguida
+const HONK_AHEAD = 2; // segundos antes de llegar a quien está en la calzada
+const HONK_AGAIN = 3; // segundos hasta que el mismo vehículo insiste
+const HONK_GAP = 0.5; // entre bocinas de distintos vehículos
 const CLOCK_SPEED = 6; // segundos de reloj por segundo de juego
 const CLOSURE_SIGHT = 80;
 
@@ -54,6 +57,9 @@ export class Simulation {
   time = 0;
   status: Status = "playing";
   shaded = false;
+  readonly honks: Vehicle[] = []; // los que tocaron bocina: la pantalla los saca de acá para hacerlos sonar
+  private readonly honkedAt = new Map<Vehicle, number>();
+  private lastHonk = -9;
   private glance = [0, 0]; // metros por segundo, mientras dura el tropezón
   readonly bumped: Person[] = []; // a quiénes chocó: la pantalla los saca de acá para mostrar qué contestan
   resting = false;
@@ -157,6 +163,7 @@ export class Simulation {
         this.events.push("closure");
       }
     });
+    this.honk();
     const vehicle = this.safe === 0 ? this.traffic.hitting(this.x, this.y) : undefined;
     if (vehicle) {
       this.life -= HIT_LIFE;
@@ -175,6 +182,17 @@ export class Simulation {
       this.life = 0;
       this.status = "lost";
     } else if (this.goalDistance < GOAL_RADIUS || (green >= 0 && green === this.goalGreen)) this.status = "won";
+  }
+
+  /** Los vehículos no frenan, pero avisan a quien está en la calzada delante de ellos. */
+  private honk() {
+    const { world, time } = this;
+    if (time - this.lastHonk < HONK_GAP || !world.road[world.index(this.x, this.y)]) return;
+    const v = this.traffic.approaching(this.x, this.y, HONK_AHEAD).find((o) => time - (this.honkedAt.get(o) ?? -9) > HONK_AGAIN);
+    if (!v) return;
+    this.lastHonk = time;
+    this.honkedAt.set(v, time);
+    this.honks.push(v);
   }
 
   /** Los peatones no se corren: caminando se los rodea, y corriendo se los lleva por delante. */

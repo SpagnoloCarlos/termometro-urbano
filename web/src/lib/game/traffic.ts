@@ -234,6 +234,18 @@ export class Traffic {
     });
   }
 
+  /** Vehículos que vienen derecho hacia un punto y llegan en menos de `seconds`. */
+  approaching(x: number, y: number, seconds: number) {
+    return this.near.filter((v) => {
+      if (v.speed < 2) return false;
+      const dx = x - v.x, dy = y - v.y;
+      const cos = Math.cos(v.angle), sin = Math.sin(v.angle);
+      const { length, width } = vehicleSize(v.bus);
+      const gap = dx * cos + dy * sin - length / 2;
+      return gap > 0 && gap < v.speed * seconds && Math.abs(dy * cos - dx * sin) < width / 2 + 1.2;
+    });
+  }
+
   /** Vehículo que toca a la persona, si hay alguno. */
   hitting(x: number, y: number, r = 0.5) {
     return this.vehicles.find((v) => {

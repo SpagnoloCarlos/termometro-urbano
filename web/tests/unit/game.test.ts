@@ -85,6 +85,41 @@ describe("desgaste", () => {
   });
 });
 
+describe("bocinas", () => {
+  /** Un vehículo que avanza por la calzada, con quien juega a `ahead` metros y corrido `side` hacia el costado. */
+  function facing(ahead: number, side = 0) {
+    const world = worldOf(3);
+    const sim = new Simulation(world);
+    const at = (v: { x: number; y: number; angle: number }, d: number, s: number) =>
+      [v.x + Math.cos(v.angle) * d - Math.sin(v.angle) * s, v.y + Math.sin(v.angle) * d + Math.cos(v.angle) * s] as const;
+    const v = sim.traffic.vehicles.find((o) => {
+      const clear = !sim.traffic.vehicles.some((q) => q !== o && Math.hypot(q.x - o.x, q.y - o.y) < 45);
+      return clear && [5, 10, 15, 20, 25, 30].every((d) => world.road[world.index(...at(o, d, 0))]);
+    })!;
+    [sim.x, sim.y] = at(v, ahead, side);
+    return { sim, v, world };
+  }
+
+  it("avisa el que viene de frente, y no insiste enseguida", () => {
+    const { sim, v } = facing(14);
+    for (let i = 0; i < 30; i++) sim.step(still);
+    expect(sim.honks).toEqual([v]);
+  });
+
+  it("no suena si está lejos, si ya pasó o si la persona está en la vereda", () => {
+    for (const ahead of [60, -14]) {
+      const { sim, v } = facing(ahead);
+      sim.step(still);
+      expect(sim.honks).not.toContain(v);
+    }
+    const { sim, world } = facing(14);
+    world.road[world.index(sim.x, sim.y)] = 0;
+    sim.step(still);
+    world.road[world.index(sim.x, sim.y)] = 1;
+    expect(sim.honks).toEqual([]);
+  });
+});
+
 describe("frases", () => {
   it("entran en el globo y no se repiten hasta usarlas todas", () => {
     const all = [...PHRASES, ...PHONE_PHRASES];

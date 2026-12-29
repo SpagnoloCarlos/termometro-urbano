@@ -1,5 +1,6 @@
 // Efectos de sonido generados con Web Audio, sin archivos.
 import type { GameEvent, Simulation } from "@/lib/game/simulation";
+import type { Vehicle } from "@/lib/game/traffic";
 
 export class Sound {
   private readonly ctx: AudioContext;
@@ -108,6 +109,36 @@ export class Sound {
     }
     if (e === "won") [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i * 0.12, 0.6, 0.2, "triangle"));
     if (e === "lost") [330, 262, 196].forEach((f, i) => this.tone(f, f * 0.94, i * 0.24, 0.6, 0.18, "triangle"));
+  }
+
+  /** Bocina: se oye del lado del que viene y más fuerte cuanto más cerca. Cada vehículo tiene su tono. */
+  honk(v: Vehicle, sim: Simulation, yaw: number) {
+    const dx = v.x - sim.x, dy = v.y - sim.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const now = this.ctx.currentTime;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = ((dy * Math.cos(yaw) - dx * Math.sin(yaw)) / d) * 0.8;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = v.bus ? 1300 : 2400;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    filter.connect(gain).connect(pan).connect(this.master);
+    const volume = (v.bus ? 0.2 : 0.14) * Math.max(0.35, 1 - d / 60);
+    const beeps = v.bus ? [[0, 0.75]] : [[0, 0.13], [0.2, 0.4]];
+    for (const [from, seconds] of beeps) {
+      gain.gain.setTargetAtTime(volume, now + from, 0.008);
+      gain.gain.setTargetAtTime(0, now + from + seconds, 0.025);
+    }
+    const base = (v.bus ? 205 : 395) * (1 + (v.cruise % 1) * 0.15);
+    for (const f of [base, base * 1.26]) {
+      const osc = this.ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = f;
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + 1);
+    }
   }
 
   update(sim: Simulation, dt: number) {

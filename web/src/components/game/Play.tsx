@@ -235,6 +235,7 @@ export default function Play({
           setMessage(MESSAGES[e]);
           messageUntil = now + 3200;
         }
+        for (const v of sim.honks.splice(0)) sound.current?.honk(v, sim, view.yaw);
         for (const person of sim.bumped.splice(0)) {
           const text = person.distracted ? nextPhonePhrase() : nextPhrase();
           say([...talking.filter((b) => b.person !== person), { id: bubbleId++, text, person, until: sim.time + BUBBLE_SECONDS }]);
