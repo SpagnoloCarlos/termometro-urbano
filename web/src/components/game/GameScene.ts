@@ -90,6 +90,7 @@ export class GameScene {
   private readonly chunks: { x: number; y: number; meshes: THREE.Object3D[] }[] = [];
   private readonly sparks: THREE.Points | null = null;
   private readonly target = new THREE.Vector3();
+  private readonly point = new THREE.Vector3();
   private readonly dummy = new THREE.Object3D();
   private readonly matrix = new THREE.Matrix4();
   private distance = 9;
@@ -735,6 +736,13 @@ export class GameScene {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
     }
+  }
+
+  /** Dónde cae en la pantalla, en píxeles, un punto a `height` metros del suelo. Null si queda detrás de la cámara. */
+  screenAt(x: number, y: number, height: number) {
+    const p = this.point.set(x, height, y).project(this.camera);
+    if (p.z > 1) return null;
+    return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
   }
 
   /** Lo que se está dibujando, para los tests y para medir. */

@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PHONE_PHRASES, PHRASES, phraseBag } from "@/lib/game/phrases";
 import { LEVELS } from "@/lib/game/levels";
 import { emptyProgress, isUnlocked, parseProgress, starsFor, totalStars, withResult } from "@/lib/game/progress";
 import { findPath } from "@/lib/game/route";
@@ -84,6 +85,18 @@ describe("desgaste", () => {
   });
 });
 
+describe("frases", () => {
+  it("entran en el globo y no se repiten hasta usarlas todas", () => {
+    const all = [...PHRASES, ...PHONE_PHRASES];
+    expect(new Set(all).size).toBe(all.length);
+    for (const p of all) expect(p.length, p).toBeLessThanOrEqual(45);
+    const next = phraseBag(PHRASES);
+    const said = Array.from({ length: PHRASES.length * 3 }, next);
+    expect(new Set(said.slice(0, PHRASES.length)).size).toBe(PHRASES.length);
+    said.forEach((p, i) => expect(p).not.toBe(said[i - 1]));
+  });
+});
+
 describe("peatones", () => {
   /** Alguien que camina por la vereda, con quien juega tres metros delante y de frente. */
   function meeting() {
@@ -102,10 +115,11 @@ describe("peatones", () => {
   }
 
   it("corriendo se los choca: quitan vida y frenan", () => {
-    const { sim, towards } = meeting();
+    const { sim, p, towards } = meeting();
     for (let i = 0; i < 40; i++) sim.step(towards(true));
     expect(sim.events.filter((e) => e === "bump")).toHaveLength(1);
     expect(sim.life).toBeLessThan(100 - BUMP_LIFE);
+    expect(sim.bumped).toEqual([p]);
   });
 
   it("caminando no hacen daño, pero no se los atraviesa", () => {
