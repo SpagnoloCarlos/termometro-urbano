@@ -25,9 +25,10 @@ declare global {
   }
 }
 
-type Phase = "loading" | "error" | "nowebgl" | "preview" | "playing" | "paused" | "won" | "lost";
+type Phase = "loading" | "error" | "nowebgl" | "preview" | "playing" | "paused" | "burning" | "won" | "lost";
 type Loaded = { world: World; meta: Meta; map: HTMLCanvasElement };
 
+const BURN_MS = 2600; // lo que dura la animación antes del cartel de derrota
 const KEYS: Record<string, [axis: "forward" | "right", value: number]> = {
   KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
   KeyD: ["right", 1], ArrowRight: ["right", 1], KeyA: ["right", -1], ArrowLeft: ["right", -1],
@@ -163,6 +164,7 @@ export default function Play({
     let hudAt = 0;
     let messageUntil = 0;
     let frame = 0;
+    let burningSince = 0;
 
     const finish = () => {
       const { life, time } = sim;
@@ -209,8 +211,16 @@ export default function Play({
           setHud(readHud(sim));
           if (minimap.current) drawMinimap(minimap.current, loaded.map, sim);
         }
-        if (sim.status !== "playing") finish();
+        if (sim.status === "won") finish();
+        if (sim.status === "lost") {
+          burningSince = now;
+          sound.current?.event("burn");
+          setMessage(null);
+          setHud(readHud(sim));
+          setPhase("burning");
+        }
       }
+      if (phaseRef.current === "burning" && now - burningSince > BURN_MS) finish();
       view.render(sim, dt, !looking.current && now - lookedAt.current > 1200);
     };
     frame = requestAnimationFrame(loop);
@@ -273,7 +283,7 @@ export default function Play({
     lookedAt.current = performance.now();
   };
 
-  const running = phase === "playing" || phase === "paused";
+  const running = phase === "playing" || phase === "paused" || phase === "burning";
   const next = LEVELS.find((l) => l.id === level.id + 1);
   const exit = <button className={secondary} onClick={onExit}>Elegir nivel</button>;
 
@@ -297,7 +307,7 @@ export default function Play({
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,transparent_45%,rgb(255_60_40/0.75)_120%)] transition-opacity duration-500"
-            style={{ opacity: Math.max(0, (40 - hud.life) / 40) }}
+            style={{ opacity: phase === "burning" ? 0.3 : Math.max(0, (40 - hud.life) / 40) }}
           />
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5">
             <Hud state={hud} target={level.target} goalName={level.goalName} />
@@ -307,7 +317,9 @@ export default function Play({
                 <button onClick={() => onMuted(!muted)} className="whitespace-nowrap rounded-full bg-night/75 px-3 py-1.5 backdrop-blur-md hover:text-heat">
                   {muted ? "Con sonido" : "Silenciar"}
                 </button>
-                <button onClick={() => setPhase("paused")} className="rounded-full bg-night/75 px-3 py-1.5 backdrop-blur-md hover:text-heat">Pausa</button>
+                {phase !== "burning" && (
+                  <button onClick={() => setPhase("paused")} className="rounded-full bg-night/75 px-3 py-1.5 backdrop-blur-md hover:text-heat">Pausa</button>
+                )}
               </div>
             </div>
           </div>
@@ -375,7 +387,7 @@ export default function Play({
       )}
 
       {phase === "lost" && (
-        <Dialog title="Te dio un golpe de calor">
+        <Dialog title="¡Oh, no! ¡Te dio un golpe de calor!">
           <p className="mt-3 leading-relaxed text-ash/85">
             Te faltaban {hud ? fmt(hud.distance, 0) : "pocos"} metros en línea recta. Probá con más sombra, o descansá en una plaza antes de seguir.
           </p>
