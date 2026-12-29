@@ -1,5 +1,6 @@
 // Reglas del juego, sin gráficos: avanza a paso fijo para que el resultado no dependa de los cuadros por segundo.
 import { BODY, Crowd, type Person } from "./crowd";
+import { Encounters, HOLD, talks, TREAT_LIFE, type Said } from "./encounters";
 import { sunAt, type Sun } from "./sun";
 import { Traffic, type Vehicle } from "./traffic";
 import type { World } from "./world";
@@ -17,6 +18,7 @@ const RUN_EFFORT = 2.2;
 const IDLE_EFFORT = 0.7;
 const STUMBLE_SECONDS = 1.1;
 const BUMP_SECONDS = 0.45;
+const DOG_SLOW = 0.45; // velocidad mientras torea el perro
 const UPSET_SECONDS = 1.4;
 const GLANCE = 1.1; // metros que se desvía hacia un costado al chocar a alguien
 const SAFE_SECONDS = 2.5; // después de un choque no puede haber otro enseguida
@@ -60,6 +62,11 @@ export class Simulation {
   readonly honks: Vehicle[] = []; // los que tocaron bocina: la pantalla los saca de acá para hacerlos sonar
   private readonly honkedAt = new Map<Vehicle, number>();
   private lastHonk = -9;
+  readonly encounters: Encounters;
+  readonly said: Said[] = []; // lo que dijeron vecinos, vendedores y perros, para mostrarlo
+  held = 0; // segundos que falta quedarse escuchando a alguien
+  slowed = 0;
+  wasted = 0; // segundos perdidos en toda la partida
   private glance = [0, 0]; // metros por segundo, mientras dura el tropezón
   readonly bumped: Person[] = []; // a quiénes chocó: la pantalla los saca de acá para mostrar qué contestan
   resting = false;
@@ -85,6 +92,7 @@ export class Simulation {
     this.goalGreen = world.greenAt(...world.goal);
     this.traffic = new Traffic(world, world.level.traffic, seeded(seed + world.level.id * 101));
     this.crowd = new Crowd(world, world.level.crowd, seeded(seed + world.level.id * 211));
+    this.encounters = new Encounters(world, world.level.encounters, seeded(seed + world.level.id * 307));
     this.waterLeft = world.water.map(() => true);
     this.closuresSeen = world.closures.map(() => false);
     this.sun = sunAt(world.level.hour);
@@ -124,10 +132,14 @@ export class Simulation {
     this.traffic.step(dt, this.x, this.y);
     this.crowd.step(dt, this.x, this.y, this.traffic);
 
+    this.held = Math.max(0, this.held - dt);
+    this.slowed = Math.max(0, this.slowed - dt);
+    for (const s of this.encounters.step(dt, this, this.held + this.slowed + this.stumble > 0)) this.live(s);
+
     const push = Math.min(1, Math.hypot(input.x, input.y));
-    const moving = push > 0.12 && this.stumble === 0;
+    const moving = push > 0.12 && this.stumble === 0 && this.held === 0;
     this.running = moving && input.run;
-    const wanted = moving ? (this.running ? RUN_SPEED : WALK_SPEED * Math.max(0.5, push)) : 0;
+    const wanted = moving ? (this.running ? RUN_SPEED : WALK_SPEED * Math.max(0.5, push)) * (this.slowed > 0 ? DOG_SLOW : 1) : 0;
     this.speed += (wanted - this.speed) * Math.min(1, dt * 12);
     if (moving) this.heading = Math.atan2(input.y, input.x);
     const from = [this.x, this.y];
@@ -182,6 +194,26 @@ export class Simulation {
       this.life = 0;
       this.status = "lost";
     } else if (this.goalDistance < GOAL_RADIUS || (green >= 0 && green === this.goalGreen)) this.status = "won";
+  }
+
+  /** Alguna situación llamó o alcanzó a quien juega. */
+  private live(s: Said) {
+    this.said.push(s);
+    if (s.what !== "meet") return;
+    const { kind, x, y } = s.who;
+    const seconds = HOLD[kind];
+    this.wasted += seconds;
+    if (kind === "perro") this.slowed = seconds;
+    else if (talks(kind)) {
+      this.held = seconds;
+      this.speed = 0;
+      this.heading = Math.atan2(y - this.y, x - this.x);
+    } else {
+      this.stumble = seconds;
+      this.speed = 0;
+      this.glance = [0, 0];
+    }
+    if (kind === "achilata" || kind === "bombucha") this.life = Math.min(100, this.life + TREAT_LIFE);
   }
 
   /** Los vehículos no frenan, pero avisan a quien está en la calzada delante de ellos. */

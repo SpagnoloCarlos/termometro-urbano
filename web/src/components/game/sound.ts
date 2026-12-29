@@ -94,7 +94,7 @@ export class Sound {
     void (paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
-  event(e: GameEvent | "won" | "lost" | "burn") {
+  event(e: GameEvent | "won" | "lost" | "burn" | "bark" | "bell" | "splash" | "slip" | "talk") {
     if (e === "water") [660, 880].forEach((f, i) => this.tone(f, f * 1.35, i * 0.09, 0.16, 0.25));
     if (e === "rest") [392, 494, 587].forEach((f, i) => this.tone(f, f, i * 0.08, 0.5, 0.1));
     if (e === "closure") [330, 262].forEach((f, i) => this.tone(f, f, i * 0.16, 0.2, 0.14, "triangle"));
@@ -102,6 +102,14 @@ export class Sound {
       this.burst(900, 1.1, 0.8); // la llamarada
       for (let i = 0; i < 26; i++) this.burst(2500 + Math.random() * 3000, 0.04, 0.25 + Math.random() * 0.3, 0.15 + Math.random() * 2.1);
     }
+    if (e === "bark") [0, 0.22, 0.5].forEach((t) => {
+      this.tone(420, 170, t, 0.13, 0.28, "sawtooth");
+      this.burst(1400, 0.09, 0.3, t);
+    });
+    if (e === "bell") [0, 0.18, 0.36].forEach((t) => this.tone(1320, 1300, t, 0.3, 0.12, "triangle")); // campanita del carrito
+    if (e === "splash") this.burst(2200, 0.4, 0.8);
+    if (e === "slip") this.tone(700, 180, 0, 0.35, 0.2);
+    if (e === "talk") [220, 262, 233, 277, 208].forEach((f, i) => this.tone(f, f * 1.08, i * 0.11, 0.1, 0.12, "triangle")); // bla, bla
     if (e === "bump") this.burst(260, 0.16, 0.7);
     if (e === "hit") {
       this.burst(420, 0.28, 0.9);

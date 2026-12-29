@@ -68,6 +68,19 @@ test("la persona chocada contesta con un globo de diálogo", async ({ page }) =>
   await expect(bubble).toHaveCount(0, { timeout: 45_000 }); // después se va solo
 });
 
+test("una vecina saca charla y después deja seguir", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const { sim } = window as WithSim;
+    const e = sim!.encounters.all.find((o) => o.kind === "dona")!;
+    sim!.encounters.all.splice(0, Infinity, e);
+    [sim!.x, sim!.y] = [e.x + Math.cos(e.angle), e.y + Math.sin(e.angle)];
+  });
+  await expect(page.getByText("Una vecina te sacó charla")).toBeVisible();
+  await expect(page.getByTestId("globo").first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as WithSim).sim!.held), { timeout: 45_000 }).toBe(0);
+});
+
 test("en el celular se camina con la palanca", async ({ page }, info) => {
   test.skip(info.project.name !== "celular");
   await start(page);
@@ -83,9 +96,15 @@ test("en el celular se camina con la palanca", async ({ page }, info) => {
 
 test("sin vida da un golpe de calor y se puede reintentar", async ({ page }) => {
   await start(page);
-  await page.evaluate(() => ((window as WithSim).sim!.life = -5));
-  await phase(page, "burning"); // primero la animación, después el cartel
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Anota cada fase y si había un cartel: la animación dura poco para mirarla desde afuera
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    const root = document.querySelector("[data-phase]")!;
+    new MutationObserver(() => seen.push(`${root.getAttribute("data-phase")} ${root.querySelector("[role=dialog]") ? "con" : "sin"} cartel`)).observe(root, { attributeFilter: ["data-phase"] });
+    (window as WithSim).sim!.life = -5;
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen), { timeout: 45_000 }).toEqual(["burning sin cartel", "lost con cartel"]);
   await expect(page.getByRole("dialog", { name: "¡Oh, no! ¡Te dio un golpe de calor!" })).toBeVisible();
   await page.getByRole("button", { name: "Intentar de nuevo" }).click();
   await phase(page, "playing");
