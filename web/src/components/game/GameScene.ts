@@ -14,6 +14,8 @@ const CHUNK = 220; // metros: lo que queda fuera de cámara no se dibuja
 const SHADOW_RANGE = 75;
 const FOG_FAR = 430; // más lejos la niebla tapa todo: no hace falta dibujarlo
 const PEOPLE_FAR = 125;
+const FLAMES = 46;
+const FALL_AT = 1.7; // segundos en llamas antes de caer
 const MAX_PEOPLE = 220;
 const PIXEL_RATIOS = [1.75, 1.25, 1, 0.75];
 
@@ -23,6 +25,7 @@ const palette = (...hex: string[]) => hex.map((h) => new THREE.Color(h));
 const WHITE = new THREE.Color("#fff");
 const CAR_COLORS = palette("#ffffff", "#ff9d6b", "#8fb4ff", "#ffd45e", "#c58bff");
 // Sin celeste ni amarillo, que son de quien juega
+const FIRE = palette("#fff6c2", "#fce15a", "#fa9628", "#ff5a2a");
 const SHIRTS = palette("#f2a7c3", "#e8dcf5", "#b48be8", "#ff8f6b", "#8f7fd6", "#d94f7a", "#f7c9a0");
 const SKINS = palette("#c98a63", "#a86d4b", "#e0ab85", "#7f4f38");
 const TROUSERS = palette("#2b1d5c", "#4b3a8c", "#5b3a6b", "#1b1040");
@@ -92,6 +95,9 @@ export class GameScene {
   private distance = 9;
   private readonly clear = { value: 9 };
   private stride = 0;
+  private burn = 0; // segundos en llamas
+  private readonly flames: THREE.InstancedMesh;
+  private readonly fireLight = new THREE.PointLight("#ff8a2a", 0, 16, 1.4);
   private quality = 0;
   private slowFrames = 0;
   private frames = 0;
@@ -131,6 +137,7 @@ export class GameScene {
     [this.beam, this.ring] = this.addGoal();
     this.shirt = new THREE.MeshLambertMaterial();
     this.limbs = this.addRunner();
+    this.flames = this.addFlames();
     const buses = sim.traffic.vehicles.filter((v) => v.bus).length;
     this.cars = this.addVehicles(false, sim.traffic.vehicles.length - buses);
     this.buses = this.addVehicles(true, buses);
@@ -454,6 +461,16 @@ export class GameScene {
     };
   }
 
+  private addFlames() {
+    const flame = new THREE.ConeGeometry(0.16, 0.6, 5).translate(0, 0.3, 0);
+    const mesh = new THREE.InstancedMesh(flame, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.88, depthWrite: false, fog: false }), FLAMES);
+    for (let i = 0; i < FLAMES; i++) mesh.setColorAt(i, FIRE[i % FIRE.length]);
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    this.scene.add(mesh, this.fireLight);
+    return mesh;
+  }
+
   private addVehicles(bus: boolean, count: number) {
     const { length: l, width: w } = vehicleSize(bus);
     const parts = bus
@@ -539,7 +556,12 @@ export class GameScene {
       const diff = Math.atan2(Math.sin(sim.heading - this.yaw), Math.cos(sim.heading - this.yaw));
       if (Math.abs(diff) < 2.5) this.yaw += diff * Math.min(1, dt * 1.7); // yendo hacia la cámara no gira
     }
+    if (sim.status === "lost") {
+      this.burn += dt;
+      if (!this.reducedMotion && this.burn < FALL_AT) this.yaw += dt * 0.7;
+    }
     this.animateRunner(sim, dt);
+    this.animateFire(sim);
     this.follow(sim, dt);
     this.placeSun(sim.sun);
     this.animateProps(sim, dt);
@@ -552,8 +574,8 @@ export class GameScene {
     this.target.set(sim.x, eye, sim.y);
     const back = Math.cos(this.pitch), up = Math.sin(this.pitch);
     const bx = -Math.cos(this.yaw) * back, bz = -Math.sin(this.yaw) * back;
-    let free = 10.5;
-    for (let d = 0.6; d <= 10.5; d += 0.35) {
+    let free = this.burn > 0 ? 5.5 : 10.5; // en llamas, se acerca
+    for (let d = 0.6; d <= free; d += 0.35) {
       const roof = this.world.roof[this.world.index(sim.x + bx * d, sim.y + bz * d)];
       if (roof > 0 && eye + up * d < roof + 0.5) {
         free = Math.max(1.4, d - 0.7);
@@ -561,12 +583,13 @@ export class GameScene {
       }
     }
     // Se acerca enseguida para no atravesar paredes y se aleja de a poco
-    this.distance = free < this.distance ? free : this.distance + (free - this.distance) * Math.min(1, dt * 2.5);
+    this.distance = free < this.distance && this.burn === 0 ? free : this.distance + (free - this.distance) * Math.min(1, dt * (this.burn > 0 ? 4 : 2.5));
     const shake = sim.stumble > 0.7 && !this.reducedMotion ? Math.sin(sim.time * 70) * 0.12 : 0;
     this.camera.position.set(sim.x + bx * this.distance, eye + up * this.distance + shake, sim.y + bz * this.distance);
     this.clear.value = this.distance;
     // Mira un poco más adelante, para que se vea la calle y no la nuca
-    this.camera.lookAt(this.target.x - bx * 5, eye + 1.1, this.target.z - bz * 5);
+    const ahead = 1 - Math.min(1, this.burn * 3); // en llamas, se centra en el cuerpo
+    this.camera.lookAt(this.target.x - bx * 5 * ahead, eye - 0.8 + 1.9 * ahead, this.target.z - bz * 5 * ahead);
     this.sky.position.copy(this.camera.position);
   }
 
@@ -592,12 +615,51 @@ export class GameScene {
     armR.rotation.z = swing * 0.9;
     // Con poca vida se encorva y se pone roja; al perder, cae
     const tired = 1 - sim.life / 100;
-    const lean = sim.status === "lost" ? -1.5 : -(sim.running ? 0.2 : 0.05) - tired * tired * 0.3 - (sim.stumble > 0 ? 0.6 : 0);
+    const fallen = this.burn > FALL_AT;
+    const lean = fallen ? -1.5 : this.burn > 0 ? 0 : -(sim.running ? 0.2 : 0.05) - tired * tired * 0.3 - (sim.stumble > 0 ? 0.6 : 0);
     this.runner.rotation.order = "YXZ";
     this.runner.rotation.z += (lean - this.runner.rotation.z) * Math.min(1, dt * 7);
-    this.runner.position.y = sim.status === "lost" ? 0.15 : Math.abs(Math.cos(this.stride)) * Math.min(1, sim.speed / 6) * 0.09;
+    if (this.burn > 0 && !fallen) {
+      // Corre en el lugar y agita los brazos en alto
+      const beat = this.reducedMotion ? 0 : this.burn;
+      legL.rotation.z = Math.sin(beat * 19) * 0.8;
+      legR.rotation.z = -legL.rotation.z;
+      armL.rotation.z = Math.PI + Math.sin(beat * 23) * 0.45;
+      armR.rotation.z = Math.PI + Math.cos(beat * 21) * 0.45;
+    } else if (fallen) for (const l of [armL, armR, legL, legR]) l.rotation.z *= 0.85;
+    this.runner.position.y = fallen ? 0.25 : Math.abs(Math.cos(this.stride)) * Math.min(1, sim.speed / 6) * 0.09;
     this.shirt.color.set("#5fd4ff").lerp(new THREE.Color("#ff3b2f"), Math.min(1, tired * 1.15));
     this.shirt.emissive.copy(this.shirt.color).multiplyScalar(0.25);
+  }
+
+  /** Llamas de dibujito alrededor del cuerpo: crecen, acompañan la caída y se apagan. */
+  private animateFire(sim: Simulation) {
+    const t = this.burn;
+    this.flames.visible = t > 0;
+    if (t === 0) return;
+    const { dummy } = this;
+    const down = Math.min(1, Math.max(0, (t - FALL_AT) / 0.35));
+    const power = Math.min(1, t / 0.35) * (1 - Math.min(0.7, Math.max(0, t - FALL_AT) * 0.8));
+    const flicker = this.reducedMotion ? 0 : t;
+    const cos = Math.cos(sim.heading), sin = Math.sin(sim.heading);
+    dummy.rotation.order = "YXZ";
+    for (let i = 0; i < FLAMES; i++) {
+      const life = (i * 0.618 + flicker * (1.1 + (i % 4) * 0.25)) % 1; // cada llama sube y vuelve a empezar
+      const around = i * 2.4;
+      const up = 0.25 + ((i * 0.37) % 1) * 1.6; // a qué altura del cuerpo nace
+      const r = 0.42 * (1 - life * 0.5);
+      // Al caer hacia adelante, lo que estaba arriba pasa a estar adelante
+      const ahead = Math.cos(around) * r + up * down * 1.1;
+      const side = Math.sin(around) * r;
+      dummy.position.set(sim.x + cos * ahead - sin * side, up * (1 - down * 0.85) + life * 0.7, sim.y + sin * ahead + cos * side);
+      dummy.rotation.set(Math.sin(around + flicker * 9) * 0.25, around, Math.cos(around + flicker * 8) * 0.25);
+      dummy.scale.setScalar(Math.max(0.01, power * Math.sin(Math.PI * Math.min(1, life + 0.15)) * 2.1));
+      dummy.updateMatrix();
+      this.flames.setMatrixAt(i, dummy.matrix);
+    }
+    this.flames.instanceMatrix.needsUpdate = true;
+    this.fireLight.position.set(sim.x, 2, sim.y);
+    this.fireLight.intensity = power * (26 + Math.sin(flicker * 31) * 6);
   }
 
   private animateProps(sim: Simulation, dt: number) {

@@ -55,8 +55,8 @@ export class Sound {
     return gain;
   }
 
-  private burst(frequency: number, seconds: number, volume: number) {
-    const now = this.ctx.currentTime;
+  private burst(frequency: number, seconds: number, volume: number, delay = 0) {
+    const now = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noise;
     const filter = this.ctx.createBiquadFilter();
@@ -93,10 +93,14 @@ export class Sound {
     void (paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
-  event(e: GameEvent | "won" | "lost") {
+  event(e: GameEvent | "won" | "lost" | "burn") {
     if (e === "water") [660, 880].forEach((f, i) => this.tone(f, f * 1.35, i * 0.09, 0.16, 0.25));
     if (e === "rest") [392, 494, 587].forEach((f, i) => this.tone(f, f, i * 0.08, 0.5, 0.1));
     if (e === "closure") [330, 262].forEach((f, i) => this.tone(f, f, i * 0.16, 0.2, 0.14, "triangle"));
+    if (e === "burn") {
+      this.burst(900, 1.1, 0.8); // la llamarada
+      for (let i = 0; i < 26; i++) this.burst(2500 + Math.random() * 3000, 0.04, 0.25 + Math.random() * 0.3, 0.15 + Math.random() * 2.1);
+    }
     if (e === "bump") this.burst(260, 0.16, 0.7);
     if (e === "hit") {
       this.burst(420, 0.28, 0.9);

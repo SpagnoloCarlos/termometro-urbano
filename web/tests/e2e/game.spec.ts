@@ -73,7 +73,9 @@ test("en el celular se camina con la palanca", async ({ page }, info) => {
 test("sin vida da un golpe de calor y se puede reintentar", async ({ page }) => {
   await start(page);
   await page.evaluate(() => ((window as WithSim).sim!.life = -5));
-  await expect(page.getByRole("dialog", { name: "Te dio un golpe de calor" })).toBeVisible();
+  await phase(page, "burning"); // primero la animación, después el cartel
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "¡Oh, no! ¡Te dio un golpe de calor!" })).toBeVisible();
   await page.getByRole("button", { name: "Intentar de nuevo" }).click();
   await phase(page, "playing");
   await expect.poll(() => page.evaluate(() => (window as WithSim).sim!.life)).toBeGreaterThan(90);
