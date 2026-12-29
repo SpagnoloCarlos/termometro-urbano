@@ -16,6 +16,8 @@
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/mapbox": "^9.4.2",
     "@deck.gl/react": "^9.4.2",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "h3-js": "^4.5.0",
     "maplibre-gl": "^5.24.1",
     "next": "16.4.6",
