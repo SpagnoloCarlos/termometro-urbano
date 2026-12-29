@@ -45,7 +45,7 @@ Variable de entorno opcional: `NEXT_PUBLIC_SITE_URL` (URL canónica, sitemap e i
 
 La lista de veranos sale de `meta.json` ya publicado; `--sumar-verano` agrega uno solo y no vuelve a consultar OpenStreetMap si hay caché. Pasos: rama nueva, `build.py --sumar-verano`, revisar `pipeline/informe.md` (ignorado por git) y resolver lo pendiente, `npm test`, build, tests de navegador y pull request con el informe como descripción. Para repetirlo, primero descartar los cambios de `web/public/data`: si no, toma el verano recién agregado como publicado. En una computadora sin `pipeline/cache` se baja todo de nuevo, incluidos los barrios de OpenStreetMap, que pueden haber cambiado.
 
-`.github/workflows/recordatorio.yml` abre un issue con estos pasos cada 20 de marzo.
+`.github/workflows/recordatorio.yml` abre un issue con estos pasos cada 20 de marzo. GitHub desactiva las tareas programadas de un repositorio público después de 60 días sin actividad: si pasó, volver a activarla con `gh workflow enable recordatorio.yml`.
 
 No escribir en la web la cantidad de veranos ni el último año: usar `meta.years`.
 
@@ -97,6 +97,8 @@ El barrio, el verano y la vista se reflejan en la URL (`/?barrio=centro&verano=2
 Con `cacheComponents`, Next oculta la página anterior al navegar en vez de desmontarla: el estado se conserva y los efectos corren de nuevo al volver. deck.gl no sobrevive a eso, por lo que `Experience` descarta `data` al ocultarse para que el mapa se monte desde cero.
 
 `/barrio/[slug]` se genera en build para todos los barrios y localidades. `dynamicParams` no existe con `cacheComponents`: un slug desconocido muestra la página de error, que en Vercel responde 404 pero con `next start` en local responde 200. Cada barrio tiene su imagen para redes (`opengraph-image.tsx`, con las tipografías de `web/assets/fonts`). Las demás páginas que definan su propio `openGraph` tienen que incluir `SOCIAL_IMAGE`, porque no heredan la imagen de la raíz.
+
+`verification.google` en `app/layout.tsx` da acceso a Search Console: si se quita, se pierde la propiedad.
 
 La portada tiene, debajo del mapa, contenido prerenderizado para buscadores (`AboutMap`). Los títulos de barrios y comparaciones usan `title.absolute` (sin el nombre del sitio) para no pasar de unos 60 caracteres; un test de navegador controla título, descripción y canónica de todo el sitemap. La fecha del sitemap es `meta.updated`, que escribe el pipeline.
 
