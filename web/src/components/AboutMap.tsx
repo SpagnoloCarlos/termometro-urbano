@@ -67,6 +67,10 @@ export default function AboutMap() {
             <span className="block text-sm text-mist">Lado a lado, verano por verano desde {meta.years[0]}.</span>
           </li>
           <li className="py-3">
+            <Link href="/juego" className={linkClass}>Cruzar la siesta, el juego</Link>
+            <span className="block text-sm text-mist">Llegá a destino por calles reales de Tucumán sin que te dé un golpe de calor.</span>
+          </li>
+          <li className="py-3">
             <Link href="/como-se-hizo" className={linkClass}>Cómo se hizo</Link>
             <span className="block text-sm text-mist">De dónde salen los datos, cómo se calculan y qué límites tienen.</span>
           </li>

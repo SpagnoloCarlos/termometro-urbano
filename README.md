@@ -14,6 +14,7 @@ Mapa térmico del Gran San Miguel de Tucumán: cuánto se calienta el suelo de c
 - Recorrer los veranos con la línea de tiempo y comparar dos años lado a lado. Los veranos con pocas mediciones se marcan como menos precisos.
 - Ver **dónde plantar**: los barrios donde más falta hace arbolado (mucho calor y poca vegetación).
 - Consultar el pronóstico de hoy con el nivel de riesgo por calor.
+- Jugar a [Cruzar la siesta](https://termometro-tucuman.vercel.app/juego): un juego 3D en calles reales de Tucumán, con cinco niveles, en el que hay que buscar sombra y plazas para no sufrir un golpe de calor.
 - Descargar los [datos por barrio](https://termometro-tucuman.vercel.app/datos/barrios.csv) en una planilla.
 
 ## Cómo funciona
@@ -23,7 +24,7 @@ El proyecto tiene dos partes:
 | Carpeta | Qué hace | Tecnología |
 | --- | --- | --- |
 | `pipeline/` | Descarga las escenas Landsat de cada verano, enmascara nubes, calcula la mediana por píxel y la agrega en hexágonos H3. Genera los archivos de `web/public/data`. | Python, rasterio, pystac-client, Microsoft Planetary Computer, h3 |
-| `web/` | El mapa interactivo en 3D y la página de metodología. | Next.js 16, React 19, MapLibre, deck.gl, Tailwind CSS |
+| `web/` | El mapa interactivo en 3D y la página de metodología. | Next.js 16, React 19, MapLibre, deck.gl, three.js (el juego), Tailwind CSS |
 
 La metodología completa (fuentes, ajuste climático entre años, criterio de zona urbana, limitaciones) está en la página [Cómo se hizo](https://termometro-tucuman.vercel.app/como-se-hizo).
 
