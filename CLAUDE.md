@@ -124,6 +124,7 @@ En `ThermalMap.tsx`:
 - `lib/game/` tiene las reglas, sin gráficos ni React: `Simulation` avanza a paso fijo de 1/60 s sobre las grillas de 1 metro de `World`. `components/game/GameScene.ts` solo dibuja ese estado con three.js. La sombra que quita desgaste se calcula en `World.shaded()` y la que se ve, con el mapa de sombras: comparten la dirección de `sunAt()` y `CANOPY_HEIGHT`.
 - La dificultad está en `levels.ts` (`drain`, `target`, `traffic`, `crowd`, agua, cortes). `tests/unit/game.test.ts` juega cada nivel con un bot: planificando se consiguen tres estrellas, y del 2 al 5 correr por el camino más corto pierde. Después de tocar datos o reglas, correrlo; si falla tras `juego.py --calor`, ajustar `drain`.
 - Hay cientos de vehículos (`traffic.ts`) y miles de peatones (`crowd.ts`), pero solo se calculan en detalle los cercanos, y `GameScene.drawMoving()` manda a la placa de video únicamente los que entran en cámara. Cualquier objeto móvil nuevo tiene que pasar por ahí.
+- Las frases de los peatones chocados están en `lib/game/phrases.ts` (hasta 45 caracteres, sin malas palabras). El globo es HTML sobre el canvas y sigue a la persona con `GameScene.screenAt()`.
 - three.js se descarga recién al elegir un nivel (`Play` va con `dynamic`): no importarlo desde `Game.tsx` ni desde `lib/game`.
 - Cada intento crea su canvas y al terminar libera el contexto WebGL. Al ocultarse la página se cierra la partida.
 - El progreso se guarda en `localStorage` (`cruzar-la-siesta`). `window.__siesta` es el acceso de los tests de navegador a la partida.

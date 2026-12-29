@@ -1,5 +1,5 @@
 // Reglas del juego, sin gráficos: avanza a paso fijo para que el resultado no dependa de los cuadros por segundo.
-import { BODY, Crowd } from "./crowd";
+import { BODY, Crowd, type Person } from "./crowd";
 import { sunAt, type Sun } from "./sun";
 import { Traffic } from "./traffic";
 import type { World } from "./world";
@@ -17,6 +17,8 @@ const RUN_EFFORT = 2.2;
 const IDLE_EFFORT = 0.7;
 const STUMBLE_SECONDS = 1.1;
 const BUMP_SECONDS = 0.45;
+const UPSET_SECONDS = 1.4;
+const GLANCE = 1.1; // metros que se desvía hacia un costado al chocar a alguien
 const SAFE_SECONDS = 2.5; // después de un choque no puede haber otro enseguida
 const CLOCK_SPEED = 6; // segundos de reloj por segundo de juego
 const CLOSURE_SIGHT = 80;
@@ -52,6 +54,8 @@ export class Simulation {
   time = 0;
   status: Status = "playing";
   shaded = false;
+  private glance = [0, 0]; // metros por segundo, mientras dura el tropezón
+  readonly bumped: Person[] = []; // a quiénes chocó: la pantalla los saca de acá para mostrar qué contestan
   resting = false;
   running = false;
   heat: number;
@@ -124,6 +128,8 @@ export class Simulation {
     this.move(Math.cos(this.heading) * this.speed * dt, Math.sin(this.heading) * this.speed * dt);
     this.distance += Math.hypot(this.x - from[0], this.y - from[1]);
 
+    if (this.stumble > 0) this.move(this.glance[0] * dt, this.glance[1] * dt);
+    else this.glance = [0, 0];
     this.meetPeople();
 
     if (Math.round(this.time / dt) % 30 === 0) this.sun = sunAt(this.hour);
@@ -155,6 +161,7 @@ export class Simulation {
     if (vehicle) {
       this.life -= HIT_LIFE;
       this.stumble = STUMBLE_SECONDS;
+      this.glance = [0, 0];
       this.safe = SAFE_SECONDS;
       this.speed = 0;
       // Sale hacia el costado del vehículo en el que ya estaba
@@ -183,6 +190,13 @@ export class Simulation {
         this.stumble = Math.max(this.stumble, BUMP_SECONDS);
         this.speed = 0;
         this.calm = 1.2;
+        // Rebota hacia el lado por el que ya venía, si hay lugar: así no queda tapando a quien chocó
+        const nx = -Math.sin(this.heading), ny = Math.cos(this.heading);
+        let side = dx * nx + dy * ny >= 0 ? 1 : -1;
+        if (!this.world.canStand(this.x + nx * side * GLANCE, this.y + ny * side * GLANCE)) side = -side;
+        this.glance = [(nx * side * GLANCE) / BUMP_SECONDS, (ny * side * GLANCE) / BUMP_SECONDS];
+        p.upset = UPSET_SECONDS;
+        this.bumped.push(p);
         this.events.push("bump");
       }
     }

@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import ShareButton from "@/components/ShareButton";
 import { duration } from "@/lib/game/clock";
 import { drawMap, levelGradient } from "@/lib/game/colors";
+import type { Person } from "@/lib/game/crowd";
 import { LEVELS, type Level } from "@/lib/game/levels";
+import { PHONE_PHRASES, PHRASES, phraseBag } from "@/lib/game/phrases";
 import { LIFE_FOR_STAR, starsFor, type Best } from "@/lib/game/progress";
 import { Simulation, STEP, type GameEvent } from "@/lib/game/simulation";
 import { clockLabel } from "@/lib/game/sun";
@@ -26,16 +28,21 @@ declare global {
 }
 
 type Phase = "loading" | "error" | "nowebgl" | "preview" | "playing" | "paused" | "burning" | "won" | "lost";
+type Bubble = { id: number; text: string; person: Person; until: number };
 type Loaded = { world: World; meta: Meta; map: HTMLCanvasElement };
 
 const BURN_MS = 2600; // lo que dura la animación antes del cartel de derrota
+const BUBBLE_SECONDS = 3;
+const BUBBLE_HEIGHT = 2.35; // metros: apenas arriba de la cabeza
+const nextPhrase = phraseBag(PHRASES);
+const nextPhonePhrase = phraseBag(PHONE_PHRASES);
 const KEYS: Record<string, [axis: "forward" | "right", value: number]> = {
   KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
   KeyD: ["right", 1], ArrowRight: ["right", 1], KeyA: ["right", -1], ArrowLeft: ["right", -1],
 };
 const MESSAGES: Record<GameEvent, string> = {
   hit: "¡Cuidado con el tránsito! Perdiste 12 de vida",
-  bump: "¡Permiso! Chocaste a alguien: perdiste 4 de vida. Caminando no pasa",
+  bump: "Chocaste a alguien: 4 de vida menos",
   water: "Agua fresca: recuperaste 15 de vida",
   rest: "Hay árboles: caminá o quedate quieto para recuperar vida",
   closure: "Hay una calle cortada cerca. Mirá el minimapa",
@@ -87,9 +94,11 @@ export default function Play({
   const [hud, setHud] = useState<HudState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<Best | null>(null);
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [round, setRound] = useState(0);
 
   const canvas = useRef<HTMLDivElement>(null);
+  const bubbleEls = useRef(new Map<number, HTMLElement>());
   const minimap = useRef<HTMLCanvasElement>(null);
   const phaseRef = useRef<Phase>("loading"); // la lee el bucle de dibujo
   const stick = useRef<Stick>({ forward: 0, right: 0, run: false });
@@ -135,6 +144,7 @@ export default function Play({
     }
     setResult(null);
     setMessage(null);
+    setBubbles([]);
     setRound((r) => r + 1);
     setPhase("playing");
   }, [setPhase]);
@@ -165,6 +175,27 @@ export default function Play({
     let messageUntil = 0;
     let frame = 0;
     let burningSince = 0;
+    let talking: Bubble[] = [];
+    let bubbleId = 0;
+
+    const say = (list: Bubble[]) => {
+      talking = list;
+      setBubbles(list);
+    };
+    /** Cada globo sigue a quien habla, sin salirse de la pantalla. */
+    const placeBubbles = () => {
+      for (const b of talking) {
+        const el = bubbleEls.current.get(b.id);
+        if (!el) continue;
+        const at = view.screenAt(b.person.x, b.person.y, BUBBLE_HEIGHT);
+        el.style.visibility = at ? "visible" : "hidden";
+        if (!at) continue;
+        const half = el.offsetWidth / 2 + 8;
+        const x = Math.max(half, Math.min(holder.clientWidth - half, at.x));
+        const y = Math.max(el.offsetHeight + 8, Math.min(holder.clientHeight - 8, at.y));
+        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+      }
+    };
 
     const finish = () => {
       const { life, time } = sim;
@@ -204,6 +235,11 @@ export default function Play({
           setMessage(MESSAGES[e]);
           messageUntil = now + 3200;
         }
+        for (const person of sim.bumped.splice(0)) {
+          const text = person.distracted ? nextPhonePhrase() : nextPhrase();
+          say([...talking.filter((b) => b.person !== person), { id: bubbleId++, text, person, until: sim.time + BUBBLE_SECONDS }]);
+        }
+        if (talking.some((b) => b.until < sim.time)) say(talking.filter((b) => b.until >= sim.time));
         if (messageUntil < now) setMessage(tutorial(sim, touch));
         sound.current?.update(sim, dt);
         if (now - hudAt > 120) {
@@ -216,12 +252,14 @@ export default function Play({
           burningSince = now;
           sound.current?.event("burn");
           setMessage(null);
+          say([]);
           setHud(readHud(sim));
           setPhase("burning");
         }
       }
       if (phaseRef.current === "burning" && now - burningSince > BURN_MS) finish();
       view.render(sim, dt, !looking.current && now - lookedAt.current > 1200);
+      placeBubbles();
     };
     frame = requestAnimationFrame(loop);
 
@@ -304,6 +342,23 @@ export default function Play({
 
       {hud && running && (
         <>
+          <div aria-live="polite" className="pointer-events-none absolute inset-0 overflow-hidden">
+            {bubbles.map((b) => (
+              <div
+                key={b.id}
+                ref={(el) => {
+                  if (el) bubbleEls.current.set(b.id, el);
+                  else bubbleEls.current.delete(b.id);
+                }}
+                data-testid="globo"
+                className="invisible absolute left-0 top-0 w-max max-w-56 pb-2.5"
+              >
+                <p className="relative origin-bottom rounded-2xl bg-ash px-3.5 py-2 text-center font-medium leading-snug text-night text-balance after:absolute after:left-1/2 after:top-full after:-translate-x-1/2 after:border-x-8 after:border-t-10 after:border-x-transparent after:border-t-ash motion-safe:transition motion-safe:duration-200 motion-safe:starting:scale-50 motion-safe:starting:opacity-0">
+                  {b.text}
+                </p>
+              </div>
+            ))}
+          </div>
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle,transparent_45%,rgb(255_60_40/0.75)_120%)] transition-opacity duration-500"

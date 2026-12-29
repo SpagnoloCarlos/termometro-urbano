@@ -57,6 +57,17 @@ test("solo se dibujan los vehículos y peatones que entran en cámara", async ({
   expect(c.people).toBeLessThan(c.allPeople / 4);
 });
 
+test("la persona chocada contesta con un globo de diálogo", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const { sim } = window as WithSim;
+    sim!.bumped.push(sim!.crowd.near.reduce((a, b) => (Math.hypot(a.x - sim!.x, a.y - sim!.y) < Math.hypot(b.x - sim!.x, b.y - sim!.y) ? a : b)));
+  });
+  const bubble = page.getByTestId("globo");
+  await expect(bubble).toHaveText(/.{10,}/);
+  await expect(bubble).toHaveCount(0, { timeout: 45_000 }); // después se va solo
+});
+
 test("en el celular se camina con la palanca", async ({ page }, info) => {
   test.skip(info.project.name !== "celular");
   await start(page);

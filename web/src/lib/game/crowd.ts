@@ -19,6 +19,7 @@ export type Person = {
   waited: number;
   blocked: number; // segundos con quien juega adelante
   turned: number;
+  upset: number; // segundos que se queda parado, de frente a quien lo chocó
 };
 
 /** Distancia mínima entre quien juega y un peatón, de centro a centro. */
@@ -48,7 +49,7 @@ export class Crowd {
           for (const from of lanes) {
             const person: Person = {
               x: 0, y: 0, angle: 0, speed: pace, stride: random() * 3, look: random(), pace, walk, at: d + random() * 0.5, dir, side, lane: from,
-              distracted: lanes.length === 1 && random() < 0.35, waited: 0, blocked: 0, turned: 9,
+              distracted: lanes.length === 1 && random() < 0.35, waited: 0, blocked: 0, turned: 9, upset: 0,
             };
             const spot = this.spot(person, person.at);
             if (!this.free(spot.x, spot.y) || world.road[world.index(spot.x, spot.y)]) continue;
@@ -78,6 +79,12 @@ export class Crowd {
     const { road } = this.world;
     for (const p of this.near) {
       p.turned += dt;
+      if (p.upset > 0) {
+        p.upset -= dt;
+        p.speed = 0;
+        p.angle = Math.atan2(py - p.y, px - p.x);
+        continue;
+      }
       const crossing = road[this.world.index(p.x, p.y)] === 1;
       const step = p.pace * (crossing ? 1.35 : 1) * dt;
       const at = p.at + step * p.dir;
